@@ -41,12 +41,16 @@ pakman/
 └── src/
     ├── main/kotlin/cz/balat/pakman/
     │   ├── Main.kt         # parseMode(--mode=ui|headless|server) + dispatch
+    │   ├── core/           # čistá logika (fáze 1), BEZ coroutines: Grid (Pos, Direction), Maze, GameState, GameLogic.step(), Rng, GameEvent…
     │   └── ui/PakmanApp.kt # runUi() = application { Window(...) }
     ├── main/resources/logback.xml
-    └── test/kotlin/cz/balat/pakman/MainTest.kt
+    └── test/kotlin/cz/balat/pakman/
+        ├── MainTest.kt
+        └── core/           # testy jádra (TestUtil.kt = pomocníci stateOf/play/steps)
 ```
 Cílová balíčková struktura (`cz.balat.pakman.core | engine | log | env | server | ui`) viz PRD, sekce 4.1 —
-balíčky `core`, `engine`, `log`, `env`, `server` vznikají postupně v příslušných fázích.
+balíčky `engine`, `log`, `env`, `server` vznikají postupně v příslušných fázích.
+`GameEvent` žije v `core` (jádro ho produkuje), balíček `log` na něm jen závisí.
 
 ## Závislosti — důležité
 - **Nepoužívat** `compose.desktop.currentOs` ani další `compose.*` aliasy — od CMP 1.13 jsou deprecated.

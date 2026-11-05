@@ -266,11 +266,11 @@ procvičuje**. Fáze 1 je záměrně bez coroutines — čisté jádro je zákla
 - **Hotovo když:** `./gradlew build test` projde se smoke testem (`MainTest`: parsování režimu,
   virtuální čas v `runTest`).
 
-### Fáze 1 — Čisté herní jádro (bez coroutines)
+### Fáze 1 — Čisté herní jádro (bez coroutines) ✅ hotovo
 - Základ balíčku `core`: bludiště, pohyb Pac-Mana, sběr teček, deterministické `Rng` a základní
   pohyb duchů (AI, kolize, životy a levely až ve fázi 4) — výsledná podoba jádra viz [core.md](core.md).
-- **Testy** (`src/test/.../core`): parsování bludiště, pohyb a zeď, tunel, sběr teček,
-  rychlost v ticích.
+- **Testy:** 37 testů v `src/test/.../core` (parsování bludiště, pohyb a zeď, tunel, sběr teček,
+  rychlost v ticích).
 - **Hotovo když:** jde sestavit hru čistě voláním `step` v cyklu `repeat(1000)` v testu.
 - *Coroutines:* žádné — záměrně. Ujasnit si, proč logika nemá vědět o čase.
 
