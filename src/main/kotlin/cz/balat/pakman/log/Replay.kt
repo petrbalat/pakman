@@ -6,6 +6,7 @@ import cz.balat.pakman.core.GameState
 import cz.balat.pakman.core.Maze
 import cz.balat.pakman.engine.GameEngine
 import cz.balat.pakman.engine.InputSource
+import cz.balat.pakman.engine.TickPacer
 import cz.balat.pakman.engine.UnlimitedPacer
 import java.io.Reader
 
@@ -49,9 +50,15 @@ object Replay {
         }
     }
 
+    /**
+     * Engine připravený přehrát [episode]: seed a bludiště ze záznamu, akce z [input]. Tempo určuje
+     * [pacer] (bez čekání pro test, `RealTimePacer(speed)` pro UI); smyčku je třeba spustit s
+     * `maxTicks = episode.summary.ticks`.
+     */
+    fun engine(episode: Episode, pacer: TickPacer): GameEngine =
+        GameEngine(GameLogic.initial(episode.header.seed, Maze(episode.header.maze)), input(episode), pacer)
+
     /** Odehraje epizodu znovu bez čekání na čas a vrátí koncový stav (stejný jako při záznamu). */
-    suspend fun play(episode: Episode): GameState {
-        val initial = GameLogic.initial(episode.header.seed, Maze(episode.header.maze))
-        return GameEngine(initial, input(episode), UnlimitedPacer).run(episode.summary.ticks)
-    }
+    suspend fun play(episode: Episode): GameState =
+        engine(episode, UnlimitedPacer).run(episode.summary.ticks)
 }

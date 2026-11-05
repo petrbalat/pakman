@@ -35,7 +35,8 @@ private val logger = KotlinLogging.logger {}
  * Změna [gameId] vytvoří nový engine (restart); opuštění kompozice smyčku zruší.
  * [loopContext] určuje, kde smyčka běží; test sem dává prázdný kontext, aby běžela na testovacím dispatcheru.
  * [newObservers] dodá odběratele událostí pro danou hru (např. recorder); při restartu nebo zavření
- * okna se zruší spolu se smyčkou a recorder dopíše záznam.
+ * okna se zruší spolu se smyčkou a recorder dopíše záznam. [maxTicks] omezuje délku hry (přehrávání
+ * záznamu končí po jeho posledním ticku) a po dosažení limitu se stejně jako po konci hry zobrazí [endText].
  */
 @Composable
 fun GameScreen(
@@ -43,6 +44,8 @@ fun GameScreen(
     newEngine: (gameId: Int) -> GameEngine,
     loopContext: CoroutineContext = Dispatchers.Default,
     newObservers: (gameId: Int) -> List<EventObserver> = { emptyList() },
+    maxTicks: Long = Long.MAX_VALUE,
+    endText: String = "Konec hry! R = nová hra",
 ) {
     val engine = remember(gameId) { newEngine(gameId) }
 
@@ -55,14 +58,15 @@ fun GameScreen(
         try {
             // CPU práci step() přesuneme z UI vlákna na Default; na Main by běžela taky,
             // ale ukrajovala by z rozpočtu snímku.
-            withContext(loopContext) { engine.runObserved(newObservers(gameId)) }
+            withContext(loopContext) { engine.runObserved(newObservers(gameId), maxTicks) }
         } finally {
             logger.info { "Herní smyčka skončila (gameId=$gameId)" }
         }
     }
 
-    // UI vidí vždy jen nejnovější stav (conflation), přeskočené mezistavy nevadí. Stav je
-    // immutable: kdyby ho engine mutoval, StateFlow by změnu nepoznal (stejná reference)
+    // UI vidí vždy jen nejnovější stav (conflation), přeskočené mezistavy nevadí: při zrychleném
+    // přehrávání (--speed=4) engine publikuje ~240 stavů/s, UI kreslí ~60 fps a mezistavy se slévají.
+    // Stav je immutable: kdyby ho engine mutoval, StateFlow by změnu nepoznal (stejná reference)
     // a UI vlákno by mohlo číst napůl změněná data.
     val state: GameState by engine.state.collectAsState()
 
@@ -73,9 +77,9 @@ fun GameScreen(
                 MazeCanvas(state)
             }
         }
-        if (state.isGameOver) {
+        if (state.isGameOver || state.tick >= maxTicks) {
             Text(
-                "Konec hry! R = nová hra",
+                endText,
                 modifier = Modifier.align(Alignment.Center).background(Color(0xCC000000)).padding(16.dp),
                 color = Color.Yellow,
                 style = MaterialTheme.typography.headlineMedium,

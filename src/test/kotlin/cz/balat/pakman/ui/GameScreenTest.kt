@@ -10,8 +10,11 @@ import cz.balat.pakman.core.Direction
 import cz.balat.pakman.core.stateOf
 import cz.balat.pakman.engine.GameEngine
 import cz.balat.pakman.engine.TickPacer
+import cz.balat.pakman.log.Replay
+import cz.balat.pakman.log.recordHeadless
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.runBlocking
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -131,5 +134,40 @@ class GameScreenTest {
         waitForIdle()
 
         onNodeWithText("Konec hry! R = nová hra").assertExists()
+    }
+
+    @Test
+    fun `replay dobehne do shodneho stavu a R ho spusti znovu`() = runComposeUiTest {
+        val (played, episode) = runBlocking { recordHeadless(seed = 7L, maxTicks = 300) }
+
+        val pacers = mutableListOf<StepPacer>()
+        val engines = mutableListOf<GameEngine>()
+        var gameId by mutableIntStateOf(0)
+        setContent {
+            GameScreen(
+                gameId,
+                { Replay.engine(episode, StepPacer().also(pacers::add)).also(engines::add) },
+                testLoop,
+                maxTicks = episode.summary.ticks,
+                endText = "Konec záznamu! R = přehrát znovu",
+            )
+        }
+        waitForIdle()
+        onNodeWithText("Konec záznamu! R = přehrát znovu").assertDoesNotExist()
+
+        pacers.single().tick(400) // víc, než má záznam: smyčku musí zastavit limit, ne vyčerpání ticků
+        waitForIdle()
+
+        assertEquals(played, engines.single().state.value)
+        assertEquals(episode.summary.ticks, engines.single().state.value.tick)
+        onNodeWithText("Konec záznamu! R = přehrát znovu").assertExists()
+
+        gameId = 1 // klávesa R
+        waitForIdle()
+
+        assertEquals(2, engines.size)
+        assertEquals(0L, engines[1].state.value.tick)
+        onNodeWithText("Skóre: 0").assertExists()
+        onNodeWithText("Konec záznamu! R = přehrát znovu").assertDoesNotExist()
     }
 }

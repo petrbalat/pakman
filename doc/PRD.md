@@ -334,7 +334,7 @@ procvičuje**. Fáze 1 je záměrně bez coroutines — čisté jádro je zákla
   `onEach`/`launchIn`, `Dispatchers.IO`, `supervisorScope`, `CoroutineExceptionHandler`,
   `try/finally` + `NonCancellable` pro zavření souboru.
 
-### Fáze 6 — Přehrávání záznamů v UI
+### Fáze 6 — Přehrávání záznamů v UI ✅ hotovo
 - Režim přehrávání epizod v `PakmanApp`: argumenty `--replay=<soubor>` (načte JSONL přes
   existující `Replay.read` / `Replay.input`, spustí hru se seedem a bludištěm ze záznamu a ukončí
   ji po `summary.ticks`) a `--speed=<násobek>` (výchozí `1.0`, předává se do stávajícího
@@ -344,6 +344,10 @@ procvičuje**. Fáze 1 je záměrně bez coroutines — čisté jádro je zákla
 - Záměrně vynecháno (pro RL zbytečné): řízení rychlosti a pauza za běhu (`Channel`/`select`)
   i paralelní headless runner — RL běží bez paceru naplno podle CPU a paralelismus řeší
   více prostředí v serveru nebo více spuštěných instancí aplikace (např. s JDK 25 AOT cache).
+- Implementace: `UiConfig` + `parseUiConfig` (čisté parsování `--seed/--speed/--record/--replay`, `--speed` musí být
+  kladný, při replay je záznam vždy vypnutý), `Replay.engine(episode, pacer)` (sdílí ho `Replay.play` i UI),
+  `GameScreen(maxTicks, endText)` (po posledním ticku záznamu se zobrazí „Konec záznamu! R = přehrát znovu“),
+  titulek okna s názvem souboru a rychlostí. 6 nových testů (128 celkem).
 - **Testy:** parsování `--replay=` a `--speed=`; `GameScreen` s `Replay.input` a `maxTicks`
   přehraje nahranou epizodu do shodného finálního stavu a po `R` začne znovu.
 - **Hotovo když:** záznam vytvořený přes `./gradlew runHeadless` jde přehrát v okně přes

@@ -54,15 +54,15 @@ pakman/
     │   ├── engine/         # herní smyčka (fáze 2, 5): GameEngine (state + events), TickPacer (RealTime/Unlimited),
     │   │                   #   InputSource (RandomInput), Observers (EngineEvent + runObserved v supervisorScope)
     │   ├── log/            # záznam epizod (fáze 5): EpisodeLine + EpisodeRecorder (JSONL), StatsCollector, Replay
-    │   └── ui/             # Compose UI (fáze 3): PakmanApp (runUi, okno + klávesy), GameScreen (smyčka v LaunchedEffect + HUD),
-    │                       #   MazeCanvas (kreslení + tileOffset, interpolace pozic)
+    │   └── ui/             # Compose UI (fáze 3, 6): PakmanApp (runUi, UiConfig, okno + klávesy),
+    │                       #   GameScreen (smyčka v LaunchedEffect + HUD), MazeCanvas (kreslení + tileOffset)
     ├── main/resources/logback.xml
     └── test/kotlin/cz/balat/pakman/
         ├── MainTest.kt, HeadlessTest.kt
         ├── core/           # testy jádra (TestUtil.kt = pomocníci stateOf/play/steps/frightened/withParkedPacman)
         ├── engine/         # testy smyčky přes runTest + virtuální čas (vč. událostí a odběratelů)
         ├── log/            # testy recorderu (JSONL) a replaye
-        └── ui/             # čisté testy (klávesy, tileOffset) + Compose UI testy GameScreen (runComposeUiTest v2)
+        └── ui/             # čisté testy (klávesy, tileOffset, UiConfig) + Compose UI testy GameScreen (runComposeUiTest v2)
 ```
 Cílová balíčková struktura (`cz.balat.pakman.core | engine | log | env | server | ui`) viz PRD, sekce 4.1 —
 balíčky `env`, `server` vznikají postupně v příslušných fázích (`log` už existuje).
@@ -88,6 +88,8 @@ Výukový experiment „duch = coroutine s delay“ (fáze 4) žije jen ve větv
                                     #   ./gradlew runHeadless --args="--mode=headless --seed=7 --ticks=200000"
                                     #   záznam epizody do logs/episodes/*.jsonl (výchozí on; vypnout --record=off;
                                     #   v UI je výchozí off: ./gradlew run --args="--mode=ui --record=on")
+                                    #   přehrání záznamu v okně (fáze 6), --speed= platí i pro ruční hru:
+                                    #   ./gradlew run --args="--mode=ui --replay=logs/episodes/<soubor>.jsonl --speed=4"
 ./gradlew runServer                 # HTTP server pro RL (--mode=server)
 ./gradlew packageDistributionForCurrentOS   # nativní balíček (Dmg/Msi/Deb)
 ```
