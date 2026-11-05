@@ -49,20 +49,23 @@ pakman/
     ├── main/kotlin/cz/balat/pakman/
     │   ├── Main.kt         # parseMode(--mode=ui|headless|server), argValue + dispatch
     │   ├── Headless.kt     # playHeadless() + runHeadless(--seed=, --ticks=) — běh bez UI přes runBlocking
-    │   ├── core/           # čistá logika (fáze 1), BEZ coroutines: Grid (Pos, Direction), Maze, GameState, GameLogic.step(), Rng, GameEvent…
+    │   ├── core/           # čistá logika (fáze 1 + 4), BEZ coroutines: Grid (Pos, Direction), Maze, GameState, GameLogic.step(),
+    │   │                   #   Rng, GameEvent, Ghost (domeček, frightened), GhostAi (cíle duchů, Scatter/Chase), Rules (rychlosti, režimy); detail v doc/core.md
     │   ├── engine/         # herní smyčka (fáze 2): GameEngine, TickPacer (RealTime/Unlimited), InputSource (RandomInput)
     │   └── ui/             # Compose UI (fáze 3): PakmanApp (runUi, okno + klávesy), GameScreen (smyčka v LaunchedEffect + HUD),
     │                       #   MazeCanvas (kreslení + tileOffset, interpolace pozic)
     ├── main/resources/logback.xml
     └── test/kotlin/cz/balat/pakman/
         ├── MainTest.kt, HeadlessTest.kt
-        ├── core/           # testy jádra (TestUtil.kt = pomocníci stateOf/play/steps)
+        ├── core/           # testy jádra (TestUtil.kt = pomocníci stateOf/play/steps/frightened/withParkedPacman)
         ├── engine/         # testy smyčky přes runTest + virtuální čas
         └── ui/             # čisté testy (klávesy, tileOffset) + Compose UI testy GameScreen (runComposeUiTest v2)
 ```
 Cílová balíčková struktura (`cz.balat.pakman.core | engine | log | env | server | ui`) viz PRD, sekce 4.1 —
 balíčky `log`, `env`, `server` vznikají postupně v příslušných fázích.
 `GameEvent` žije v `core` (jádro ho produkuje), balíček `log` na něm jen závisí.
+Výukový experiment „duch = coroutine s delay“ (fáze 4) žije jen ve větvi `experiment/coroutine-per-ghost`
+(`src/test/.../experiment/CoroutinePerGhostTest.kt`), do masteru se nemerguje; závěr je v KDoc `GameLogic`.
 
 ## Závislosti — důležité
 - **Nepoužívat** `compose.desktop.currentOs` ani další `compose.*` aliasy — od CMP 1.13 jsou deprecated.

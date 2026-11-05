@@ -16,20 +16,24 @@ import cz.balat.pakman.core.GhostId
 import cz.balat.pakman.core.Mover
 import cz.balat.pakman.core.Pacman
 import cz.balat.pakman.core.Pos
-import cz.balat.pakman.core.Rules
 import kotlin.math.abs
 
 private val WallColor = Color(0xFF2121DE)
 private val DoorColor = Color(0xFFFFB8DE)
 private val PelletColor = Color(0xFFFFB897)
 private val PacmanColor = Color(0xFFFFFF00)
+private val FrightenedColor = Color(0xFF4060FF)
 private val EYE_X = floatArrayOf(0.32f, 0.68f)
 
-private fun ghostColor(id: GhostId): Color = when (id) {
-    GhostId.CHASER -> Color(0xFFFF0000)
-    GhostId.AMBUSHER -> Color(0xFFFFB8FF)
-    GhostId.FLANKER -> Color(0xFF00FFFF)
-    GhostId.WANDERER -> Color(0xFFFFB851)
+private fun ghostColor(ghost: Ghost, state: GameState): Color = when {
+    !ghost.frightened -> when (ghost.id) {
+        GhostId.CHASER -> Color(0xFFFF0000)
+        GhostId.AMBUSHER -> Color(0xFFFFB8FF)
+        GhostId.FLANKER -> Color(0xFF00FFFF)
+        GhostId.WANDERER -> Color(0xFFFFB851)
+    }
+    state.frightenedTicks < 120 && state.frightenedTicks / 10 % 2 == 0 -> Color.White
+    else -> FrightenedColor
 }
 
 /**
@@ -64,7 +68,7 @@ fun MazeCanvas(state: GameState, modifier: Modifier = Modifier) {
             state.powerPellets.forEach { drawCircle(PelletColor, tile * 0.4f, center(it, tile)) }
         }
 
-        state.ghosts.forEach { drawGhost(it, tile) }
+        state.ghosts.forEach { drawGhost(it, tile, ghostColor(it, state)) }
         drawPacman(state.pacman, tile)
     }
 }
@@ -72,23 +76,23 @@ fun MazeCanvas(state: GameState, modifier: Modifier = Modifier) {
 /**
  * Poloha entity v jednotkách dlaždic (levý horní roh dlaždice, střed řeší kreslení):
  * dlaždice [Mover.pos] posunutá ve směru pohybu o `progress / ticksPerTile`. Díky tomu UI
- * pohyb plynule interpoluje, i když se jádro hýbe po celých dlaždicích.
- * [ticksPerTile] je zatím konstanta z `Rules`; ve fázi 4 (frightened, tunel, levely) přijde ze stavu.
+ * pohyb plynule interpoluje, i když se jádro hýbe po celých dlaždicích. Rychlost entity
+ * (level, frightened, tunel) nese sám [Mover], takže UI ji nemusí znát.
  */
-fun Mover.tileOffset(ticksPerTile: Int): Offset {
+fun Mover.tileOffset(): Offset {
     val fraction = progress.toFloat() / ticksPerTile
     return Offset(pos.x + dir.dx * fraction, pos.y + dir.dy * fraction)
 }
 
 private fun center(pos: Pos, tile: Float) = Offset((pos.x + 0.5f) * tile, (pos.y + 0.5f) * tile)
 
-private fun entityOrigin(mover: Mover, ticksPerTile: Int, tile: Float): Offset =
-    mover.tileOffset(ticksPerTile) * tile + Offset(tile * 0.05f, tile * 0.05f)
+private fun entityOrigin(mover: Mover, tile: Float): Offset =
+    mover.tileOffset() * tile + Offset(tile * 0.05f, tile * 0.05f)
 
 private fun DrawScope.drawPacman(pacman: Pacman, tile: Float) {
     val mover = pacman.mover
     // Ústa se otevírají a zavírají během přechodu mezi dlaždicemi; ve stoje jsou zavřená.
-    val t = mover.progress.toFloat() / Rules.PACMAN_TICKS_PER_TILE
+    val t = mover.progress.toFloat() / mover.ticksPerTile
     val mouth = 40f * (1f - abs(2f * t - 1f))
     val facing = when (mover.dir) {
         Direction.RIGHT -> 0f
@@ -101,16 +105,15 @@ private fun DrawScope.drawPacman(pacman: Pacman, tile: Float) {
         startAngle = facing + mouth,
         sweepAngle = 360f - 2 * mouth,
         useCenter = true,
-        topLeft = entityOrigin(mover, Rules.PACMAN_TICKS_PER_TILE, tile),
+        topLeft = entityOrigin(mover, tile),
         size = Size(tile * 0.9f, tile * 0.9f),
     )
 }
 
-private fun DrawScope.drawGhost(ghost: Ghost, tile: Float) {
+private fun DrawScope.drawGhost(ghost: Ghost, tile: Float, color: Color) {
     val mover = ghost.mover
     val body = tile * 0.9f
-    val origin = entityOrigin(mover, Rules.GHOST_TICKS_PER_TILE, tile)
-    val color = ghostColor(ghost.id)
+    val origin = entityOrigin(mover, tile)
 
     // Tělo = půlkruh nahoře + obdélník dole.
     drawArc(color, 180f, 180f, true, origin, Size(body, body))

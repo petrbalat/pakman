@@ -70,7 +70,7 @@ fun GameScreen(
         }
         if (state.isGameOver) {
             Text(
-                "Hotovo! R = nová hra",
+                "Konec hry! R = nová hra",
                 modifier = Modifier.align(Alignment.Center).background(Color(0xCC000000)).padding(16.dp),
                 color = Color.Yellow,
                 style = MaterialTheme.typography.headlineMedium,

@@ -26,3 +26,20 @@ fun GameState.steps(ticks: Int, input: (Int) -> Direction? = { null }): GameStat
 
 /** Vstup, který pořád drží jeden směr. */
 fun hold(direction: Direction): (Int) -> Direction? = { direction }
+
+/** Duch s identitou [id]. */
+fun GameState.ghost(id: GhostId): Ghost = ghosts.first { it.id == id }
+
+/** Všichni duchové jsou vystrašení na [ticks] ticků (jako po power pelletu). */
+fun GameState.frightened(ticks: Int = Rules.frightenedTicks(level)): GameState =
+    copy(frightenedTicks = ticks, ghosts = ghosts.map { it.copy(frightened = true) })
+
+/**
+ * Pac-Man zaparkovaný na nedostupné dlaždici (0, 0) ve zdi: nic nesní, nikdo se s ním nesrazí,
+ * ale duchové ho dál „vidí“ jako cíl. Hodí se pro testy chování duchů bez vlivu kolizí.
+ */
+fun GameState.withParkedPacman(): GameState =
+    copy(pacman = Pacman(Mover(Pos(0, 0), Direction.UP, Rules.pacmanTicksPerTile(level)), Direction.UP))
+
+/** Všichni duchové jsou venku z domečku (aktivní), bez čekání na vypuštění. */
+fun GameState.withActiveGhosts(): GameState = copy(ghosts = ghosts.map { it.copy(phase = GhostPhase.ACTIVE) })

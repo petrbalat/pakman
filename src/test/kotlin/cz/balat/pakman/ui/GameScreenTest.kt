@@ -110,13 +110,26 @@ class GameScreenTest {
     @Test
     fun `po konci hry se zobrazi napoveda k restartu`() = runComposeUiTest {
         val pacer = StepPacer()
-        setContent { GameScreen(0, { engine(pacer, "#####", "#P.o#", "#####") }, testLoop) }
+        // Jediný život a duch v cestě => po 12 ticích konec hry (nedosažitelná tečka dole drží level naživu).
+        setContent {
+            GameScreen(
+                0,
+                {
+                    GameEngine(
+                        stateOf("#P..G#", "######", "#.####").copy(lives = 1),
+                        { Direction.RIGHT },
+                        pacer,
+                    )
+                },
+                testLoop,
+            )
+        }
         waitForIdle()
-        onNodeWithText("Hotovo! R = nová hra").assertDoesNotExist()
+        onNodeWithText("Konec hry! R = nová hra").assertDoesNotExist()
 
-        pacer.tick(16) // sní tečku i power pellet => konec hry
+        pacer.tick(12)
         waitForIdle()
 
-        onNodeWithText("Hotovo! R = nová hra").assertExists()
+        onNodeWithText("Konec hry! R = nová hra").assertExists()
     }
 }

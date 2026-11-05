@@ -51,7 +51,7 @@ class EatingTest {
     }
 
     @Test
-    fun `posledni tecka ukonci level a hru`() {
+    fun `posledni tecka zacne dalsi level`() {
         val start = stateOf(
             "#####",
             "#P.o#",
@@ -59,20 +59,23 @@ class EatingTest {
         )
         (val state, val events) = start.play(16, hold(Direction.RIGHT))
         assertEquals(GameEvent.LevelCleared, events.last())
-        assertTrue(state.isGameOver)
-        assertEquals(GameStatus.CLEARED, state.status)
+        assertFalse(state.isGameOver)
+        assertEquals(2, state.level)
+        assertEquals(60, state.score) // body se přenášejí do dalšího levelu
+        assertEquals(start.maze.pellets, state.pellets)
+        assertEquals(start.maze.powerPellets, state.powerPellets)
     }
 
     @Test
     fun `po konci hry se stav uz nemeni`() {
-        val cleared = stateOf(
+        val over = stateOf(
             "#####",
             "#P.o#",
             "#####",
-        ).steps(16, hold(Direction.RIGHT))
+        ).copy(lives = 0)
 
-        (val state, val events) = GameLogic.step(cleared, Direction.LEFT)
-        assertEquals(cleared, state)
+        (val state, val events) = GameLogic.step(over, Direction.LEFT)
+        assertEquals(over, state)
         assertTrue(events.isEmpty())
     }
 }

@@ -307,14 +307,15 @@ procvičuje**. Fáze 1 je záměrně bez coroutines — čisté jádro je zákla
   vs `Default`, `withContext`, vazba scope na životní cyklus UI (`LaunchedEffect` klíče),
   proč do `StateFlow` nikdy nepublikovat mutable objekt.
 
-### Fáze 4 — Duchové, režimy a kompletní pravidla
+### Fáze 4 — Duchové, režimy a kompletní pravidla ✅ hotovo
 - Dokončení balíčku `core` (AI duchů, režimy Scatter/Chase/Frightened, domeček, kolize, životy,
   levely, game over) — kompletní popis viz [core.md](core.md).
 - **Výukový experiment (větev `experiment/coroutine-per-ghost`, `CoroutinePerGhostTest`):**
   každý duch jako vlastní coroutine s `delay` — ukázka nedeterminismu a nemožnosti zrychlení;
   závěr je v KDoc `GameLogic` a v [core.md](core.md).
-- **Testy** (nově `GhostAiTest`, `GhostModeTest`, `GhostHouseTest`, `CollisionTest`, `LevelTest`):
-  cílové dlaždice, přepnutí režimů, frightened, kolize včetně prohození dlaždic, determinismus.
+- **Testy:** 106 testů celkem (nově `GhostAiTest`, `GhostModeTest`, `GhostHouseTest`,
+  `CollisionTest`, `LevelTest`) — cílové dlaždice, přepnutí režimů, frightened, kolize včetně
+  prohození dlaždic, determinismus.
 - *Coroutines:* proč „coroutine per entita“ není dobrý model pro simulaci; rozdíl mezi
   *concurrency* a *determinismem*; `Dispatchers.Default` a souběh v testu.
 

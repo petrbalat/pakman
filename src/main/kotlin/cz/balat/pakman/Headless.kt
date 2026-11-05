@@ -24,6 +24,6 @@ fun runHeadless(args: Array<String>) {
     val ticksPerSecond = (state.tick * 1e9 / elapsed.inWholeNanoseconds.coerceAtLeast(1)).toLong()
     logger.info {
         "Headless seed=$seed: tick=${state.tick}, skóre=${state.score}, level=${state.level}, " +
-            "status=${state.status}, ${elapsed.inWholeMilliseconds} ms (~$ticksPerSecond ticků/s)"
+            "lives=${state.lives}, ${elapsed.inWholeMilliseconds} ms (~$ticksPerSecond ticků/s)"
     }
 }
