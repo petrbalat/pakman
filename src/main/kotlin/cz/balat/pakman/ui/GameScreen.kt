@@ -20,7 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import cz.balat.pakman.core.GameState
+import cz.balat.pakman.engine.EventObserver
 import cz.balat.pakman.engine.GameEngine
+import cz.balat.pakman.engine.runObserved
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -32,12 +34,15 @@ private val logger = KotlinLogging.logger {}
  * Herní obrazovka: spustí smyčku enginu vytvořeného přes [newEngine] a vykresluje jeho stav.
  * Změna [gameId] vytvoří nový engine (restart); opuštění kompozice smyčku zruší.
  * [loopContext] určuje, kde smyčka běží; test sem dává prázdný kontext, aby běžela na testovacím dispatcheru.
+ * [newObservers] dodá odběratele událostí pro danou hru (např. recorder); při restartu nebo zavření
+ * okna se zruší spolu se smyčkou a recorder dopíše záznam.
  */
 @Composable
 fun GameScreen(
     gameId: Int,
     newEngine: (gameId: Int) -> GameEngine,
     loopContext: CoroutineContext = Dispatchers.Default,
+    newObservers: (gameId: Int) -> List<EventObserver> = { emptyList() },
 ) {
     val engine = remember(gameId) { newEngine(gameId) }
 
@@ -50,7 +55,7 @@ fun GameScreen(
         try {
             // CPU práci step() přesuneme z UI vlákna na Default; na Main by běžela taky,
             // ale ukrajovala by z rozpočtu snímku.
-            withContext(loopContext) { engine.run() }
+            withContext(loopContext) { engine.runObserved(newObservers(gameId)) }
         } finally {
             logger.info { "Herní smyčka skončila (gameId=$gameId)" }
         }

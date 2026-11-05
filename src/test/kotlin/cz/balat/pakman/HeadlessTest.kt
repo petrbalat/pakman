@@ -3,6 +3,7 @@ package cz.balat.pakman
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /** Testy headless běhu. */
@@ -20,6 +21,14 @@ class HeadlessTest {
     @Test
     fun `stejny seed da stejny stav`() = runTest {
         assertEquals(playHeadless(7, 5_000), playHeadless(7, 5_000))
+    }
+
+    @Test
+    fun `argFlag cte on a off a pri jine hodnote selze`() {
+        assertEquals(true, argFlag(arrayOf("--record=on"), "record", default = false))
+        assertEquals(false, argFlag(arrayOf("--record=off"), "record", default = true))
+        assertEquals(true, argFlag(emptyArray(), "record", default = true))
+        assertFailsWith<IllegalStateException> { argFlag(arrayOf("--record=maybe"), "record", default = true) }
     }
 
     @Test

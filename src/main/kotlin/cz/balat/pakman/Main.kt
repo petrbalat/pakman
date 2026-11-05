@@ -19,6 +19,18 @@ fun parseMode(args: Array<String>): Mode =
 fun argValue(args: Array<String>, name: String): String? =
     args.firstOrNull { it.startsWith("--$name=") }?.substringAfter("=")
 
+/**
+ * Přepínač `--<name>=on|off`; bez argumentu vrací [default]. Jiná hodnota vyhodí výjimku
+ * (jednoduchost před robustností).
+ */
+fun argFlag(args: Array<String>, name: String, default: Boolean): Boolean =
+    when (val value = argValue(args, name)) {
+        null -> default
+        "on" -> true
+        "off" -> false
+        else -> error("Argument --$name očekává on nebo off, ne '$value'")
+    }
+
 /** Vstupní bod: podle režimu spustí UI, headless běh nebo HTTP server. */
 fun main(args: Array<String>) {
     val mode = parseMode(args)

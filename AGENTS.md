@@ -48,21 +48,24 @@ pakman/
 └── src/
     ├── main/kotlin/cz/balat/pakman/
     │   ├── Main.kt         # parseMode(--mode=ui|headless|server), argValue + dispatch
-    │   ├── Headless.kt     # playHeadless() + runHeadless(--seed=, --ticks=) — běh bez UI přes runBlocking
+    │   ├── Headless.kt     # playHeadless() + runHeadless(--seed=, --ticks=, --record=) — běh bez UI přes runBlocking
     │   ├── core/           # čistá logika (fáze 1 + 4), BEZ coroutines: Grid (Pos, Direction), Maze, GameState, GameLogic.step(),
     │   │                   #   Rng, GameEvent, Ghost (domeček, frightened), GhostAi (cíle duchů, Scatter/Chase), Rules (rychlosti, režimy); detail v doc/core.md
-    │   ├── engine/         # herní smyčka (fáze 2): GameEngine, TickPacer (RealTime/Unlimited), InputSource (RandomInput)
+    │   ├── engine/         # herní smyčka (fáze 2, 5): GameEngine (state + events), TickPacer (RealTime/Unlimited),
+    │   │                   #   InputSource (RandomInput), Observers (EngineEvent + runObserved v supervisorScope)
+    │   ├── log/            # záznam epizod (fáze 5): EpisodeLine + EpisodeRecorder (JSONL), StatsCollector, Replay
     │   └── ui/             # Compose UI (fáze 3): PakmanApp (runUi, okno + klávesy), GameScreen (smyčka v LaunchedEffect + HUD),
     │                       #   MazeCanvas (kreslení + tileOffset, interpolace pozic)
     ├── main/resources/logback.xml
     └── test/kotlin/cz/balat/pakman/
         ├── MainTest.kt, HeadlessTest.kt
         ├── core/           # testy jádra (TestUtil.kt = pomocníci stateOf/play/steps/frightened/withParkedPacman)
-        ├── engine/         # testy smyčky přes runTest + virtuální čas
+        ├── engine/         # testy smyčky přes runTest + virtuální čas (vč. událostí a odběratelů)
+        ├── log/            # testy recorderu (JSONL) a replaye
         └── ui/             # čisté testy (klávesy, tileOffset) + Compose UI testy GameScreen (runComposeUiTest v2)
 ```
 Cílová balíčková struktura (`cz.balat.pakman.core | engine | log | env | server | ui`) viz PRD, sekce 4.1 —
-balíčky `log`, `env`, `server` vznikají postupně v příslušných fázích.
+balíčky `env`, `server` vznikají postupně v příslušných fázích (`log` už existuje).
 `GameEvent` žije v `core` (jádro ho produkuje), balíček `log` na něm jen závisí.
 Výukový experiment „duch = coroutine s delay“ (fáze 4) žije jen ve větvi `experiment/coroutine-per-ghost`
 (`src/test/.../experiment/CoroutinePerGhostTest.kt`), do masteru se nemerguje; závěr je v KDoc `GameLogic`.
@@ -83,6 +86,8 @@ Výukový experiment „duch = coroutine s delay“ (fáze 4) žije jen ve větv
                                     #   jiný seed: ./gradlew run --args="--mode=ui --seed=7"
 ./gradlew runHeadless               # headless režim (--mode=headless); jiný seed/počet ticků:
                                     #   ./gradlew runHeadless --args="--mode=headless --seed=7 --ticks=200000"
+                                    #   záznam epizody do logs/episodes/*.jsonl (výchozí on; vypnout --record=off;
+                                    #   v UI je výchozí off: ./gradlew run --args="--mode=ui --record=on")
 ./gradlew runServer                 # HTTP server pro RL (--mode=server)
 ./gradlew packageDistributionForCurrentOS   # nativní balíček (Dmg/Msi/Deb)
 ```

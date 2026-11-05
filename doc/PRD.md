@@ -319,11 +319,14 @@ procvičuje**. Fáze 1 je záměrně bez coroutines — čisté jádro je zákla
 - *Coroutines:* proč „coroutine per entita“ není dobrý model pro simulaci; rozdíl mezi
   *concurrency* a *determinismem*; `Dispatchers.Default` a souběh v testu.
 
-### Fáze 5 — Události a logování
+### Fáze 5 — Události a logování ✅ hotovo
 - Publikace událostí jádra (`GameEvent`, viz [core.md](core.md)) obalených v `EngineEvent` přes `MutableSharedFlow`
   (buffer 256, `BufferOverflow.SUSPEND`).
 - `EpisodeRecorder` (JSONL na `Dispatchers.IO`), diagnostický log, `Replay`.
 - Více odběratelů najednou (recorder, `StatsCollector`); UI efekty záměrně vynechány.
+- Implementace: `engine` (`EngineEvent`, `runObserved` v `Observers.kt`), balíček `log` (`EpisodeLine`,
+  `EpisodeRecorder`, `StatsCollector`, `Replay`), argument `--record=on|off`, napojení v `Headless.kt`
+  a `GameScreen`/`PakmanApp`. 16 nových testů (122 celkem).
 - **Testy:** recorder zachytí všechny události i v režimu `Unlimited`; replay JSONL = stejný
   finální `GameState`; selhání recorderu neshodí hru (`supervisorScope`).
 - *Coroutines:* `SharedFlow` vs `StateFlow` (události se nesmí ztratit!), `replay`,
