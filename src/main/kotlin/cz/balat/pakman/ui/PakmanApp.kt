@@ -1,26 +1,76 @@
 package cz.balat.pakman.ui
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import cz.balat.pakman.argValue
+import cz.balat.pakman.core.Direction
+import cz.balat.pakman.core.GameLogic
+import cz.balat.pakman.engine.GameEngine
+import cz.balat.pakman.engine.InputSource
+import cz.balat.pakman.engine.RealTimePacer
+import kotlinx.coroutines.flow.MutableStateFlow
 
-/** Otevře okno hry; blokuje, dokud uživatel okno nezavře. */
-fun runUi() = application {
-    Window(
-        onCloseRequest = ::exitApplication,
-        title = "Pakman",
-        state = rememberWindowState(width = 600.dp, height = 700.dp),
-    ) {
-        MaterialTheme {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Pakman — herní plocha přibude ve fázi 3")
+/** Počet dp na jednu dlaždici bludiště; z něj se odvozuje velikost okna. */
+private const val TILE_DP = 20
+
+/** Namapuje klávesu na směr: šipky a WASD; jiná klávesa vrací `null`. */
+fun keyToDirection(key: Key): Direction? = when (key) {
+    Key.DirectionUp, Key.W -> Direction.UP
+    Key.DirectionDown, Key.S -> Direction.DOWN
+    Key.DirectionLeft, Key.A -> Direction.LEFT
+    Key.DirectionRight, Key.D -> Direction.RIGHT
+    else -> null
+}
+
+/**
+ * Otevře okno hry a blokuje, dokud uživatel okno nezavře. Čte `--seed=` (výchozí 42);
+ * šipky/WASD řídí Pac-Mana, `R` spustí novou hru (seed = základní seed + číslo hry).
+ */
+fun runUi(args: Array<String>) {
+    val baseSeed = argValue(args, "seed")?.toLong() ?: 42L
+    val maze = GameLogic.initial(baseSeed).maze
+
+    application {
+        // Klávesnice (EDT) zapisuje do flow, engine (Default) z něj čte v každém ticku.
+        val keys = remember { MutableStateFlow<Direction?>(null) }
+        var gameId by remember { mutableIntStateOf(0) }
+
+        Window(
+            onCloseRequest = ::exitApplication,
+            title = "Pakman",
+            state = rememberWindowState(
+                width = (maze.width * TILE_DP).dp,
+                height = (maze.height * TILE_DP + 60).dp,
+            ),
+            onKeyEvent = { event ->
+                if (event.type != KeyEventType.KeyDown) return@Window false
+                if (event.key == Key.R) {
+                    keys.value = null
+                    gameId++
+                    true
+                } else {
+                    keyToDirection(event.key)?.let { keys.value = it } != null
+                }
+            },
+        ) {
+            MaterialTheme {
+                GameScreen(
+                    gameId = gameId,
+                    newEngine = { id ->
+                        GameEngine(GameLogic.initial(baseSeed + id), InputSource { keys.value }, RealTimePacer())
+                    },
+                )
             }
         }
     }

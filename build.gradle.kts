@@ -35,6 +35,7 @@ dependencies {
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:$coroutinesVersion")
+    testImplementation("org.jetbrains.compose.ui:ui-test:$composeVersion")
 }
 
 kotlin {
@@ -47,7 +48,10 @@ tasks.test {
 
 // Velká část API kotlinx-coroutines-test (currentTime, advanceTimeBy…) je stále experimentální.
 tasks.compileTestKotlin {
-    compilerOptions.optIn.add("kotlinx.coroutines.ExperimentalCoroutinesApi")
+    compilerOptions.optIn.addAll(
+        "kotlinx.coroutines.ExperimentalCoroutinesApi",
+        "androidx.compose.ui.test.ExperimentalTestApi",
+    )
 }
 
 compose.desktop {

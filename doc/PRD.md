@@ -290,7 +290,7 @@ procvičuje**. Fáze 1 je záměrně bez coroutines — čisté jádro je zákla
   (suspend pointy, `isActive`, `ensureActive`), `delay` vs `yield`, virtuální čas,
   `StandardTestDispatcher`, `advanceTimeBy`, `runCurrent`, `testScheduler.timeSource`.
 
-### Fáze 3 — Compose UI a vstup
+### Fáze 3 — Compose UI a vstup ✅ hotovo
 - `GameScreen` vykresluje `StateFlow<GameState>` přes `collectAsState()` na `Canvas`
   (interpolace pozic mezi dlaždicemi), HUD (skóre, životy, level).
 - Klávesnice (`onKeyEvent`) zapisuje do `MutableStateFlow<Direction>` → `InputSource`.
@@ -298,6 +298,10 @@ procvičuje**. Fáze 1 je záměrně bez coroutines — čisté jádro je zákla
   zavření okna zruší scope ⇒ smyčka skončí.
 - Velikost okna podle bludiště (např. 20 px/dlaždice ⇒ 560 × 620 + HUD).
 - Klávesa `R` spustí novou hru: změna `gameId` je klíč `LaunchedEffect`, takže se stará smyčka zruší a spustí nová.
+- Implementace: balíček `ui` (`PakmanApp` s `runUi(args)` a `keyToDirection`, `GameScreen`, `MazeCanvas`
+  s `tileOffset`); klávesnice je lambda `InputSource { keys.value }`, ovládání šipkami/WASD, `--seed=` jako
+  v headless režimu. 12 nových testů, včetně Compose UI testů (`ui-test`, `runComposeUiTest` v2)
+  s `StepPacer` řízeným testem.
 - **Hotovo když:** hra je hratelná v reálném tempu, zavření okna nezanechá běžící coroutine.
 - *Coroutines:* `StateFlow` a conflation (UI nevadí přeskočený stav), `Dispatchers.Main`
   vs `Default`, `withContext`, vazba scope na životní cyklus UI (`LaunchedEffect` klíče),

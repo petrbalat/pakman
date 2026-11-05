@@ -24,7 +24,7 @@ fun main(args: Array<String>) {
     val mode = parseMode(args)
     logger.info { "Pakman startuje v režimu $mode" }
     when (mode) {
-        Mode.UI -> runUi()
+        Mode.UI -> runUi(args)
         Mode.HEADLESS -> runHeadless(args)
         Mode.SERVER -> logger.warn { "Server režim zatím není implementován (fáze 7)." }
     }

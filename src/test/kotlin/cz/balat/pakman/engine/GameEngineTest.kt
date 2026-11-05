@@ -9,6 +9,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -144,6 +145,25 @@ class GameEngineTest {
         val result = engine.run(maxTicks = 1000)
 
         assertEquals(GameLogic.initial(seed = 42).steps(1000) { script[it] }, result)
+    }
+
+    @Test
+    fun `klavesnicovy vstup rozhybe pacmana ve virtualnim case`() = runTest {
+        val keys = MutableStateFlow<Direction?>(null)
+        val engine = realTimeEngine(input = { keys.value })
+        backgroundScope.launch { engine.run() }
+
+        // Bez stisknuté klávesy platí výchozí směr (doleva do zdi) => Pac-Man stojí.
+        advanceTimeBy(1.seconds)
+        runCurrent()
+        assertEquals(0, engine.state.value.score)
+
+        // Klávesa stisknutá „mezi ticky“ se projeví v dalším ticku; za sekundu sní několik teček.
+        keys.value = Direction.RIGHT
+        advanceTimeBy(1.seconds)
+        runCurrent()
+        assertTrue(engine.state.value.score >= 70, "skóre ${engine.state.value.score}")
+        assertEquals(Direction.RIGHT, engine.state.value.pacman.mover.dir)
     }
 
     @Test

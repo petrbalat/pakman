@@ -19,6 +19,12 @@ Zjednodušený klon Pac-Mana v Kotlinu + Compose Desktop (Compose Multiplatform,
 - Inline komentáře stručně — typicky ~3 řádky (proč, ne co). Žádné dlouhé rozbory.
 - U coroutine-specifických míst (dispatcher, `yield`, rušení, buffer, conflation) krátký výukový komentář s důvodem — kód slouží i jako studijní materiál.
 
+## Rules (refactoring a styl kódu)
+- **Explicit backing fields** místo dvojice `_x` + `x.asXxxFlow()`: veřejný typ je read-only (`StateFlow`/`SharedFlow`),
+  zapisuje se přes `field`. Příklad: `val state: StateFlow<GameState>` + `field = MutableStateFlow(initial)` (`GameEngine`).
+  Nové `private val _x` / `asStateFlow()` / `asSharedFlow()` nezavádět; i v ukázkách v PRD psát `state.value`, ne `_state.value`.
+- Po refactoringu smazat nepoužité importy a ověřit `./gradlew test`.
+
 ## Tech Stack
 - **Kotlin** 2.5.0 (plugin `kotlin("jvm")` + `kotlin("plugin.compose")` — Compose compiler je součástí Kotlinu, verze se drží shodná s Kotlinem)
 - **Compose Multiplatform** 1.13.0 (plugin `org.jetbrains.compose`), Material 3
@@ -28,8 +34,9 @@ Zjednodušený klon Pac-Mana v Kotlinu + Compose Desktop (Compose Multiplatform,
 - **kotlinx-serialization-json** 1.13.0 (+ `kotlin("plugin.serialization")`)
 - **Logování**: SLF4J 2.0.20 + Logback 1.6.8 (`src/main/resources/logback.xml`), v Kotlinu přes
   `kotlin-logging` 8.0.7 (`private val logger = KotlinLogging.logger {}`, `logger.info { }`)
-- **Testy**: `kotlin("test")` + JUnit 6.1.3 (JUnit Platform). Opt-in `ExperimentalCoroutinesApi`
-  je zapnutý globálně pro testy (`compileTestKotlin`).
+- **Testy**: `kotlin("test")` + JUnit 6.1.3 (JUnit Platform) + `org.jetbrains.compose.ui:ui-test` (Compose UI testy,
+  používat `androidx.compose.ui.test.v2.runComposeUiTest`; starý `runComposeUiTest` je deprecated). Opt-in
+  `ExperimentalCoroutinesApi` a `ExperimentalTestApi` je zapnutý globálně pro testy (`compileTestKotlin`).
 
 ## Struktura
 ```
@@ -44,12 +51,14 @@ pakman/
     │   ├── Headless.kt     # playHeadless() + runHeadless(--seed=, --ticks=) — běh bez UI přes runBlocking
     │   ├── core/           # čistá logika (fáze 1), BEZ coroutines: Grid (Pos, Direction), Maze, GameState, GameLogic.step(), Rng, GameEvent…
     │   ├── engine/         # herní smyčka (fáze 2): GameEngine, TickPacer (RealTime/Unlimited), InputSource (RandomInput)
-    │   └── ui/PakmanApp.kt # runUi() = application { Window(...) }
+    │   └── ui/             # Compose UI (fáze 3): PakmanApp (runUi, okno + klávesy), GameScreen (smyčka v LaunchedEffect + HUD),
+    │                       #   MazeCanvas (kreslení + tileOffset, interpolace pozic)
     ├── main/resources/logback.xml
     └── test/kotlin/cz/balat/pakman/
         ├── MainTest.kt, HeadlessTest.kt
         ├── core/           # testy jádra (TestUtil.kt = pomocníci stateOf/play/steps)
-        └── engine/         # testy smyčky přes runTest + virtuální čas
+        ├── engine/         # testy smyčky přes runTest + virtuální čas
+        └── ui/             # čisté testy (klávesy, tileOffset) + Compose UI testy GameScreen (runComposeUiTest v2)
 ```
 Cílová balíčková struktura (`cz.balat.pakman.core | engine | log | env | server | ui`) viz PRD, sekce 4.1 —
 balíčky `log`, `env`, `server` vznikají postupně v příslušných fázích.
@@ -67,7 +76,8 @@ balíčky `log`, `env`, `server` vznikají postupně v příslušných fázích.
 ```bash
 ./gradlew build                     # kompilace + testy
 ./gradlew test                      # jen testy
-./gradlew run                       # UI režim (otevře okno, --mode=ui)
+./gradlew run                       # UI režim (otevře okno, --mode=ui); šipky/WASD = pohyb, R = nová hra
+                                    #   jiný seed: ./gradlew run --args="--mode=ui --seed=7"
 ./gradlew runHeadless               # headless režim (--mode=headless); jiný seed/počet ticků:
                                     #   ./gradlew runHeadless --args="--mode=headless --seed=7 --ticks=200000"
 ./gradlew runServer                 # HTTP server pro RL (--mode=server)
