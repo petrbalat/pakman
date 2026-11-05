@@ -255,11 +255,12 @@ Dvě oddělené vrstvy:
 Každá fáze je samostatně spustitelná a testovaná. U každé je uvedeno, **které coroutine koncepty
 procvičuje**. Fáze 1 je záměrně bez coroutines — čisté jádro je základ všeho dalšího.
 
-### Fáze 0 — Příprava projektu
+### Fáze 0 — Příprava projektu ✅ hotovo
 - Závislosti: `kotlinx-coroutines-core`, `kotlinx-coroutines-swing` (Main dispatcher pro Compose
   Desktop), `kotlinx-coroutines-test` (vše 1.11.0), `kotlin("test")` + JUnit 6.1.3,
   `kotlinx-serialization-json` 1.13.0 (+ plugin), `slf4j` 2.0.20 + `logback` 1.6.8 + `kotlin-logging` 8.0.7.
-- Balíčková struktura dle 4.1, přesun `Main.kt`, úprava `mainClass`.
+- Balíčková struktura dle 4.1, přesun `Main.kt`, úprava `mainClass`. Zatím existují jen
+  `cz.balat.pakman` (`Main.kt` s `parseMode`) a `ui`; ostatní balíčky vznikají v příslušných fázích.
 - Gradle úlohy: `run` (UI), `runHeadless`, `runServer` (`JavaExec` s argumenty `--mode=…`;
   headless/server jsou zatím stuby, které jen zalogují, že nejsou implementované).
 - **Hotovo když:** `./gradlew build test` projde se smoke testem (`MainTest`: parsování režimu,

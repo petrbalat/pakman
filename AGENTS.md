@@ -24,18 +24,29 @@ Zjednodušený klon Pac-Mana v Kotlinu + Compose Desktop (Compose Multiplatform,
 - **Compose Multiplatform** 1.13.0 (plugin `org.jetbrains.compose`), Material 3
 - **Gradle** 9.8.1 (wrapper) — nejvyšší verze podporovaná Kotlinem 2.5.0, **neupgradovat** bez ověření kompatibility
 - **JDK** 25 (`kotlin { jvmToolchain(25) }`), lokálně Corretto 25 v `~/Library/Java/JavaVirtualMachines/corretto-25.0.4.1`
+- **kotlinx-coroutines** 1.11.0 (`core`, `swing` = `Dispatchers.Main` pro Compose, `test`)
+- **kotlinx-serialization-json** 1.13.0 (+ `kotlin("plugin.serialization")`)
+- **Logování**: SLF4J 2.0.20 + Logback 1.6.8 (`src/main/resources/logback.xml`), v Kotlinu přes
+  `kotlin-logging` 8.0.7 (`private val logger = KotlinLogging.logger {}`, `logger.info { }`)
+- **Testy**: `kotlin("test")` + JUnit 6.1.3 (JUnit Platform). Opt-in `ExperimentalCoroutinesApi`
+  je zapnutý globálně pro testy (`compileTestKotlin`).
 
 ## Struktura
 ```
 pakman/
 ├── settings.gradle.kts     # repozitáře, rootProject.name
-├── build.gradle.kts        # pluginy, závislosti, compose.desktop.application
-├── gradle.properties       # configuration cache, build cache
+├── build.gradle.kts        # pluginy, závislosti, compose.desktop.application, runHeadless/runServer
+├── gradle.properties       # configuration cache, build cache, paměť daemonu
 ├── doc/PRD.md              # zadání a plán fází
-└── src/main/kotlin/
-    └── Main.kt             # fun main() = application { Window(...) }
+└── src/
+    ├── main/kotlin/cz/balat/pakman/
+    │   ├── Main.kt         # parseMode(--mode=ui|headless|server) + dispatch
+    │   └── ui/PakmanApp.kt # runUi() = application { Window(...) }
+    ├── main/resources/logback.xml
+    └── test/kotlin/cz/balat/pakman/MainTest.kt
 ```
-Cílová balíčková struktura (`cz.balat.pakman.core | engine | log | env | server | ui`) viz PRD, sekce 4.1.
+Cílová balíčková struktura (`cz.balat.pakman.core | engine | log | env | server | ui`) viz PRD, sekce 4.1 —
+balíčky `core`, `engine`, `log`, `env`, `server` vznikají postupně v příslušných fázích.
 
 ## Závislosti — důležité
 - **Nepoužívat** `compose.desktop.currentOs` ani další `compose.*` aliasy — od CMP 1.13 jsou deprecated.
@@ -47,13 +58,17 @@ Cílová balíčková struktura (`cz.balat.pakman.core | engine | log | env | se
 
 ## Build Commands
 ```bash
-./gradlew build                     # kompilace
-./gradlew run                       # spuštění aplikace (otevře okno)
+./gradlew build                     # kompilace + testy
+./gradlew test                      # jen testy
+./gradlew run                       # UI režim (otevře okno, --mode=ui)
+./gradlew runHeadless               # headless režim (--mode=headless)
+./gradlew runServer                 # HTTP server pro RL (--mode=server)
 ./gradlew packageDistributionForCurrentOS   # nativní balíček (Dmg/Msi/Deb)
 ```
 Na PATH není systémová Java — pokud Gradle nenajde JVM, nastav
 `JAVA_HOME=/Users/balat/Library/Java/JavaVirtualMachines/corretto-25.0.4.1/Contents/Home`.
 
 ## Konfigurace aplikace
-- `compose.desktop.application.mainClass = "MainKt"` — při přesunu `Main.kt` do balíčku upravit (např. `cz.balat.pakman.MainKt`).
+- `mainClass = "cz.balat.pakman.MainKt"` (proměnná `mainClassName` v `build.gradle.kts`, sdílí ji `run` i `runHeadless`/`runServer`).
+- Režim se volí argumentem `--mode=ui|headless|server` (výchozí `ui`); `headless` a `server` jsou zatím jen stuby (fáze 2 a 7).
 - `nativeDistributions`: `packageName = "pakman"`, `packageVersion = "1.0.0"`.
