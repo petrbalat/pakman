@@ -5,6 +5,8 @@ object Rules {
     /** Počet ticků za sekundu reálného času (používá až smyčka v `engine`). */
     const val TICKS_PER_SECOND = 60
 
+    const val SPEED: Double = 1.0
+
     /** Za kolik ticků ujede Pac-Man jednu dlaždici (7,5 dlaždice/s). */
     const val PACMAN_TICKS_PER_TILE = 8
 

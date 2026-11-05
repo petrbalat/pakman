@@ -13,10 +13,11 @@ enum class Mode { UI, HEADLESS, SERVER }
  * Neznámá hodnota vyhodí výjimku (jednoduchost před robustností).
  */
 fun parseMode(args: Array<String>): Mode =
-    args.firstOrNull { it.startsWith("--mode=") }
-        ?.substringAfter("=")
-        ?.let { Mode.valueOf(it.uppercase()) }
-        ?: Mode.UI
+    argValue(args, "mode")?.let { Mode.valueOf(it.uppercase()) } ?: Mode.UI
+
+/** Hodnota argumentu `--<name>=<hodnota>`, nebo `null`, pokud argument chybí. */
+fun argValue(args: Array<String>, name: String): String? =
+    args.firstOrNull { it.startsWith("--$name=") }?.substringAfter("=")
 
 /** Vstupní bod: podle režimu spustí UI, headless běh nebo HTTP server. */
 fun main(args: Array<String>) {
@@ -24,7 +25,7 @@ fun main(args: Array<String>) {
     logger.info { "Pakman startuje v režimu $mode" }
     when (mode) {
         Mode.UI -> runUi()
-        Mode.HEADLESS -> logger.warn { "Headless režim zatím není implementován (fáze 2)." }
+        Mode.HEADLESS -> runHeadless(args)
         Mode.SERVER -> logger.warn { "Server režim zatím není implementován (fáze 7)." }
     }
 }

@@ -274,10 +274,13 @@ procvičuje**. Fáze 1 je záměrně bez coroutines — čisté jádro je zákla
 - **Hotovo když:** jde sestavit hru čistě voláním `step` v cyklu `repeat(1000)` v testu.
 - *Coroutines:* žádné — záměrně. Ujasnit si, proč logika nemá vědět o čase.
 
-### Fáze 2 — První herní smyčka v coroutines
+### Fáze 2 — První herní smyčka v coroutines ✅ hotovo
 - `GameEngine.run()` jako `suspend` funkce, `TickPacer` (`RealTimePacer` s korekcí skluzu přes
   `TimeSource`, `UnlimitedPacer` s `yield()`), `RandomInput`.
 - Konzolový `main` (headless) — spuštění smyčky v `runBlocking`, výpis skóre.
+- Implementace: balíček `engine` (`GameEngine`, `TickPacer`, `InputSource` s `RandomInput`; skripty v testech
+  jsou lambdy `InputSource`), `Headless.kt` (`playHeadless`, `runHeadless` s `--seed=` a `--ticks=`),
+  13 nových testů. `SharedFlow` událostí přibyl ve fázi 5.
 - **Testy s `runTest`:**
   - `advanceTimeBy(1.seconds)` + `runCurrent()` ⇒ `tick == 60`;
   - `Unlimited` odehraje 10 000 ticků bez posunu virtuálního času;
