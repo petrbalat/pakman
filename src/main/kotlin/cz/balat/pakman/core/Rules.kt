@@ -7,6 +7,8 @@ object Rules {
     /** Počet ticků za sekundu reálného času (používá až smyčka v `engine`). */
     const val TICKS_PER_SECOND = 60
 
+    const val SPEED: Double = 1.0
+
     /** Za kolik ticků ujede duch jednu dlaždici, když je vystrašený nebo v tunelu (nezávisle na levelu). */
     const val GHOST_SLOW_TICKS_PER_TILE = 16
 

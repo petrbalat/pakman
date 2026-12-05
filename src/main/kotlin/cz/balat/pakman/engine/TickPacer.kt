@@ -22,7 +22,7 @@ fun interface TickPacer {
  * `testScheduler.timeSource`.
  */
 class RealTimePacer(
-    speed: Double = 1.0,
+    speed: Double = Rules.SPEED,
     // Injektovaný zdroj času: s TimeSource.Monotonic by se v testu míchal reálný a virtuální čas.
     private val timeSource: TimeSource = TimeSource.Monotonic,
 ) : TickPacer {
