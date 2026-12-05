@@ -69,7 +69,7 @@ override suspend fun awaitNextTick() {
 
 | Prvek | Pravidlo |
 |-------|----------|
-| Bludiště | Klasické 28 × 31 dlaždic, definované textově (`#` zeď, `.` tečka, `o` power pellet, `-` dveře domečku, mezera = prázdno). Tunel vlevo/vpravo se teleportuje. |
+| Bludiště | Klasické 28 × 31 dlaždic (vlastní layout ve stylu arkádového), definované textově (`#` zeď, `.` tečka, `o` power pellet, `-` dveře domečku, mezera = prázdno, `P` start Pac-Mana, `G` start ducha). Tunel vlevo/vpravo se teleportuje. |
 | Tick | 60 ticků/s (originál ~60,6 Hz). |
 | Pohyb | Po dlaždicích. Entita se posune o 1 dlaždici každých *N* ticků (viz rychlosti). UI pozici mezi dlaždicemi interpoluje. |
 | Pac-Man | Drží „požadovaný směr“ (buffer) a zatočí, jakmile to jde. Ve zdi stojí. |
@@ -87,9 +87,9 @@ override suspend fun awaitNextTick() {
 ### 4.1 Balíčky (jeden Gradle modul)
 ```
 src/main/kotlin/cz/balat/pakman/
-├── core/      # čistá logika: Maze, GameState, Direction, GameLogic.step(), ghost AI — BEZ coroutines
+├── core/      # čistá logika: Maze, GameState, Direction, GameEvent, GameLogic.step(), ghost AI — BEZ coroutines
 ├── engine/    # GameEngine (herní smyčka), TickPacer, InputSource, GameCommand
-├── log/       # GameEvent, EpisodeRecorder (JSONL), Replay
+├── log/       # EpisodeRecorder (JSONL), Replay (závisí na core.GameEvent)
 ├── env/       # PacmanEnv (reset/step), Observation, Reward, VectorEnv
 ├── server/    # HTTP API nad PacmanEnv (Ktor)
 ├── ui/        # Compose: GameScreen, MazeCanvas, klávesnice
@@ -277,10 +277,14 @@ procvičuje**. Fáze 1 je záměrně bez coroutines — čisté jádro je zákla
 - **Hotovo když:** `./gradlew build test` projde se smoke testem (`MainTest`: parsování režimu,
   virtuální čas v `runTest`).
 
-### Fáze 1 — Čisté herní jádro (bez coroutines)
+### Fáze 1 — Čisté herní jádro (bez coroutines) ✅ hotovo
 - `Maze` z textové definice, `Pos`, `Direction`, `GameState`, `GameLogic.step()`.
 - Pohyb Pac-Mana po dlaždicích s rychlostí v ticích, buffer směru, tunel, jedení teček, skóre.
-- Duchové zatím **stojí** (nebo náhodná procházka ze seedovaného RNG).
+- Duchové dělají **náhodnou procházku** ze seedovaného RNG (SplitMix64 ve stavu, bez otočky o 180°
+  kromě slepé uličky); kolize s Pac-Manem až ve fázi 4.
+- Po snědení poslední tečky hra končí (`LevelCleared`, `GameStatus.CLEARED`); další level a životy přijdou ve fázi 4.
+- Implementace: balíček `core` (`Maze`, `ClassicMaze`, `Actors`, `GameState`, `GameLogic`, `GameEvent`, `Rng`, `Rules`),
+  37 testů v `src/test/.../core`.
 - **Testy:** parsování bludiště, pohyb a zeď, tunel, sběr teček, „po 8 ticích se posune o dlaždici“.
 - **Hotovo když:** jde sestavit hru čistě voláním `step` v cyklu `repeat(1000)` v testu.
 - *Coroutines:* žádné — záměrně. Ujasnit si, proč logika nemá vědět o čase.
