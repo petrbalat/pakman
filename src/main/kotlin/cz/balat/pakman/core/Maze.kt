@@ -32,6 +32,25 @@ data class Maze(val rows: List<String>) {
     /** Startovní dlaždice duchů v pořadí čtení (řádek, sloupec). */
     val ghostStarts: List<Pos> = positionsOf('G')
 
+    /** Dlaždice těsně nad prvními dveřmi domečku (kudy duchové vyjdou ven); `null`, když bludiště dveře nemá. */
+    val houseExit: Pos? = positionsOf('-').firstOrNull()?.let { Pos(it.x, it.y - 1) }
+
+    /**
+     * Dlaždice tunelu, kde duchové zpomalují: v řádku otevřeném na obou okrajích úsek od okraje
+     * dovnitř, dokud jsou nad i pod dlaždicí zdi (na klasickém bludišti řádek 14, x 0–5 a 22–27).
+     */
+    val tunnel: Set<Pos> = buildSet {
+        for (y in 1 until height - 1) {
+            val row = rows[y]
+            if (row.first() == '#' || row.last() == '#') continue
+            fun inTunnel(x: Int) = row[x] != '#' && rows[y - 1][x] == '#' && rows[y + 1][x] == '#'
+            var x = 0
+            while (x < width && inTunnel(x)) add(Pos(x++, y))
+            x = width - 1
+            while (x >= 0 && inTunnel(x)) add(Pos(x--, y))
+        }
+    }
+
     private fun positionsOf(c: Char): List<Pos> =
         rows.flatMapIndexed { y, row -> row.indices.filter { row[it] == c }.map { x -> Pos(x, y) } }
 
@@ -46,6 +65,9 @@ data class Maze(val rows: List<String>) {
 
     /** Sousední dlaždice ve směru [dir]; vodorovně se zalamuje, takže funguje tunel. */
     fun neighbor(pos: Pos, dir: Direction): Pos = Pos((pos.x + dir.dx).mod(width), pos.y + dir.dy)
+
+    /** Je [pos] v tunelu (duchové tam zpomalují)? */
+    fun isTunnel(pos: Pos): Boolean = pos in tunnel
 
     /** Smí na [pos] vstoupit Pac-Man? (ne do zdi a ne do dveří domečku) */
     fun canPacmanEnter(pos: Pos): Boolean = !isWall(pos) && !isDoor(pos)

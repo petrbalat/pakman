@@ -2,73 +2,55 @@ package cz.balat.pakman.core
 
 /**
  * Pozice a směr pohyblivé entity. [progress] = kolik ticků už ujela z dlaždice [pos]
- * směrem k sousední dlaždici (0 = stojí přesně na středu dlaždice). UI z toho interpoluje polohu.
+ * směrem k sousední dlaždici (0 = stojí přesně na středu dlaždice); celá dlaždice trvá
+ * [ticksPerTile] ticků. Rychlost se mění jen na středu dlaždice, takže `progress` je vždy platný.
+ * UI z `progress / ticksPerTile` interpoluje polohu.
  */
-data class Mover(val pos: Pos, val dir: Direction, val progress: Int = 0) {
+data class Mover(val pos: Pos, val dir: Direction, val ticksPerTile: Int, val progress: Int = 0) {
 
     /**
      * Posune entitu o jeden tick. Na středu dlaždice před zdí stojí; jinak přidá [progress]
      * a po [ticksPerTile] ticích přeskočí na sousední dlaždici.
      */
-    fun advance(maze: Maze, ticksPerTile: Int, canEnter: (Pos) -> Boolean): Mover {
+    fun advance(maze: Maze, canEnter: (Pos) -> Boolean): Mover {
         if (progress == 0 && !canEnter(maze.neighbor(pos, dir))) return this
         val next = progress + 1
-        return if (next == ticksPerTile) Mover(maze.neighbor(pos, dir), dir, 0) else copy(progress = next)
+        return if (next == ticksPerTile) copy(pos = maze.neighbor(pos, dir), progress = 0) else copy(progress = next)
     }
 
-    /** Otočka o 180° mezi dlaždicemi: výchozí a cílová dlaždice se prohodí, ujetá vzdálenost se zrcadlí. */
-    fun reverse(maze: Maze, ticksPerTile: Int): Mover =
-        Mover(maze.neighbor(pos, dir), dir.opposite, ticksPerTile - progress)
+    /**
+     * Otočka o 180°. Mezi dlaždicemi se výchozí a cílová dlaždice prohodí a ujetá vzdálenost zrcadlí;
+     * na středu dlaždice se jen obrátí směr.
+     */
+    fun reverse(maze: Maze): Mover =
+        if (progress == 0) copy(dir = dir.opposite)
+        else Mover(maze.neighbor(pos, dir), dir.opposite, ticksPerTile, ticksPerTile - progress)
+
+    /**
+     * Dlaždice, na které entita „opticky“ je: do poloviny přechodu ještě výchozí, pak už cílová.
+     * Podle ní se vyhodnocují kolize, takže odpovídají tomu, co hráč vidí.
+     */
+    fun tile(maze: Maze): Pos = if (2 * progress < ticksPerTile) pos else maze.neighbor(pos, dir)
 }
 
 /** Pac-Man: pohyb plus [desiredDir] = buffer požadovaného směru (zatočí, jakmile to jde). */
 data class Pacman(val mover: Mover, val desiredDir: Direction) {
 
     /**
-     * Jeden tick pohybu. [input] `null` = nic nestisknuto, platí poslední požadovaný směr.
-     * Zatáčet (kolmo) jde jen na středu dlaždice, otočka zpět i uprostřed.
+     * Jeden tick pohybu rychlostí [ticksPerTile] (platí od příští dlaždice). [input] `null` = nic
+     * nestisknuto, platí poslední požadovaný směr. Zatáčet (kolmo) jde jen na středu dlaždice,
+     * otočka zpět i uprostřed.
      */
-    fun move(maze: Maze, input: Direction?): Pacman {
+    fun move(maze: Maze, input: Direction?, ticksPerTile: Int): Pacman {
         val desired: Direction = input ?: desiredDir
         val turned: Mover = when {
-            mover.progress == 0 ->
-                if (maze.canPacmanEnter(maze.neighbor(mover.pos, desired))) mover.copy(dir = desired) else mover
-            desired == mover.dir.opposite -> mover.reverse(maze, Rules.PACMAN_TICKS_PER_TILE)
+            mover.progress == 0 -> {
+                val centered = mover.copy(ticksPerTile = ticksPerTile)
+                if (maze.canPacmanEnter(maze.neighbor(centered.pos, desired))) centered.copy(dir = desired) else centered
+            }
+            desired == mover.dir.opposite -> mover.reverse(maze)
             else -> mover
         }
-        val moved = turned.advance(maze, Rules.PACMAN_TICKS_PER_TILE, maze::canPacmanEnter)
-        return Pacman(moved, desired)
-    }
-}
-
-/** Identita ducha; pojmenováno podle chování, které dostane ve fázi 4 (zatím všichni bloudí). */
-enum class GhostId { CHASER, AMBUSHER, FLANKER, WANDERER }
-
-/** Duch: identita a pohyb. */
-data class Ghost(val id: GhostId, val mover: Mover) {
-
-    /**
-     * Jeden tick pohybu: na středu dlaždice zvolí náhodný průchozí směr kromě otočky zpět
-     * (jen ve slepé uličce se otočí). Vrací ducha i posunutý generátor [rng].
-     */
-    fun move(maze: Maze, rng: Rng): Pair<Ghost, Rng> {
-        var m = mover
-        var nextRng = rng
-        if (m.progress == 0) {
-            val options = Direction.entries.filter {
-                it != m.dir.opposite && maze.canGhostEnter(maze.neighbor(m.pos, it))
-            }
-            val dir = when (options.size) {
-                0 -> m.dir.opposite
-                1 -> options.single()
-                else -> {
-                    val [index: Int, next: Rng] = nextRng.nextInt(options.size)
-                    nextRng = next
-                    options[index]
-                }
-            }
-            m = m.copy(dir = dir)
-        }
-        return copy(mover = m.advance(maze, Rules.GHOST_TICKS_PER_TILE, maze::canGhostEnter)) to nextRng
+        return Pacman(turned.advance(maze, maze::canPacmanEnter), desired)
     }
 }

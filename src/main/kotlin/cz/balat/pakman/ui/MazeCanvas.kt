@@ -15,13 +15,13 @@ import cz.balat.pakman.core.GhostId
 import cz.balat.pakman.core.Pacman
 import cz.balat.pakman.core.GameState
 import cz.balat.pakman.core.Pos
-import cz.balat.pakman.core.Rules
 import kotlin.math.abs
 
 private val WallColor = Color(0xFF2121DE)
 private val DoorColor = Color(0xFFFFB8DE)
 private val PelletColor = Color(0xFFFFB897)
 private val PacmanColor = Color(0xFFFFFF00)
+private val FrightenedColor = Color(0xFF4060FF)
 
 private fun ghostColor(id: GhostId): Color = when (id) {
     GhostId.CHASER -> Color(0xFFFF0000)
@@ -62,18 +62,27 @@ fun MazeCanvas(state: GameState, modifier: Modifier = Modifier) {
             state.powerPellets.forEach { drawCircle(PelletColor, tile * 0.4f, center(it, tile)) }
         }
 
-        state.ghosts.forEach { drawGhost(it, tile) }
+        state.ghosts.forEach { drawGhost(it, tile, frightenedLook(it, state)) }
         drawPacman(state.pacman, tile)
     }
 }
 
 private fun center(pos: Pos, tile: Float) = Offset((pos.x + 0.5f) * tile, (pos.y + 0.5f) * tile)
 
+/** Jak vypadá vystrašený duch: tělo modré, v poslední vteřině střídavě bílé (čistá funkce ticku, ne hodin). */
+private enum class FrightenedLook { NONE, BLUE, WHITE }
+
+private fun frightenedLook(ghost: Ghost, state: GameState): FrightenedLook = when {
+    !ghost.frightened -> FrightenedLook.NONE
+    state.frightenedTicks < 120 && state.frightenedTicks / 10 % 2 == 0 -> FrightenedLook.WHITE
+    else -> FrightenedLook.BLUE
+}
+
 private fun DrawScope.drawPacman(pacman: Pacman, tile: Float) {
     val mover = pacman.mover
-    val topLeft = mover.tileOffset(Rules.PACMAN_TICKS_PER_TILE) * tile
+    val topLeft = mover.tileOffset() * tile
     // Ústa se otevírají a zavírají během přechodu mezi dlaždicemi; ve stoje jsou zavřená.
-    val t = mover.progress.toFloat() / Rules.PACMAN_TICKS_PER_TILE
+    val t = mover.progress.toFloat() / mover.ticksPerTile
     val mouth = 40f * (1f - abs(2f * t - 1f))
     val facing = when (mover.dir) {
         Direction.RIGHT -> 0f
@@ -91,12 +100,16 @@ private fun DrawScope.drawPacman(pacman: Pacman, tile: Float) {
     )
 }
 
-private fun DrawScope.drawGhost(ghost: Ghost, tile: Float) {
+private fun DrawScope.drawGhost(ghost: Ghost, tile: Float, look: FrightenedLook) {
     val mover = ghost.mover
-    val topLeft = mover.tileOffset(Rules.GHOST_TICKS_PER_TILE) * tile
+    val topLeft = mover.tileOffset() * tile
     val body = tile * 0.9f
     val origin = topLeft + Offset(tile * 0.05f, tile * 0.05f)
-    val color = ghostColor(ghost.id)
+    val color = when (look) {
+        FrightenedLook.NONE -> ghostColor(ghost.id)
+        FrightenedLook.BLUE -> FrightenedColor
+        FrightenedLook.WHITE -> Color.White
+    }
 
     // Tělo = půlkruh nahoře + obdélník dole.
     drawArc(color, 180f, 180f, true, origin, Size(body, body))

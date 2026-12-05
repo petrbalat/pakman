@@ -168,16 +168,18 @@ class GameEngineTest {
 
     @Test
     fun `smycka sama skonci na konci hry`() = runTest {
+        // Pac-Man s jediným životem jde vstříc duchovi; nedosažitelná tečka dole drží level naživu.
         val engine = GameEngine(
-            stateOf("#####", "#P.o#", "#####"),
+            stateOf("#P..G#", "######", "#.####").copy(lives = 1),
             ScriptedInput(List(100) { Direction.RIGHT }),
             UnlimitedPacer,
         )
         val job = launch { engine.run() }
         job.join()
 
-        assertEquals(GameStatus.CLEARED, engine.state.value.status)
-        assertEquals(16, engine.state.value.tick)
+        assertEquals(GameStatus.GAME_OVER, engine.state.value.status)
+        assertEquals(0, engine.state.value.lives)
+        assertEquals(12, engine.state.value.tick)
         assertTrue(job.isCompleted)
         assertFalse(job.isCancelled)
     }
