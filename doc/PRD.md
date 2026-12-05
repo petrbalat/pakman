@@ -166,17 +166,21 @@ class GameEngine(
 ### 4.3 Herní smyčka — jádro
 
 ```kotlin
-/** Hlavní smyčka: vstup → čistý krok → publikace → čekání na další tick. */
-suspend fun run() {
-    while (!state.value.isGameOver) {
-        val dir = input.next(state.value)
-        val result = GameLogic.step(state.value, dir)
-        _state.value = result.state                 // UI si vezme nejnovější (conflated)
-        result.events.forEach { _events.emit(it) }  // log nesmí nic ztratit
+/** Hlavní smyčka: čekání na tick → vstup → čistý krok → publikace. */
+suspend fun run(maxTicks: Long = Long.MAX_VALUE): GameState {
+    while (!_state.value.isGameOver && _state.value.tick < maxTicks) {
+        currentCoroutineContext().ensureActive()    // rušení i když pacer nesuspenduje (skluz)
         pacer.awaitNextTick()                        // suspend point = místo pro zrušení
+        val dir = input.next(_state.value)
+        val result = GameLogic.step(_state.value, dir)
+        _state.value = result.state                 // UI si vezme nejnovější (conflated)
+        // fáze 5: result.events.forEach { _events.emit(it) } — log nesmí nic ztratit
     }
+    return _state.value
 }
 ```
+> Čekání je **před** krokem (tick *k* padne na konec svého 1/60 s intervalu), takže po
+> `advanceTimeBy(1.seconds)` je `tick == 60`. `maxTicks` potřebuje headless běh a testy s `Unlimited`.
 
 ```mermaid
 sequenceDiagram
@@ -185,14 +189,14 @@ sequenceDiagram
     participant G as GameLogic.step
     participant S as StateFlow / SharedFlow
     participant P as TickPacer
-    loop dokud není game over
+    loop dokud není game over (nebo maxTicks)
+        L->>P: awaitNextTick()
+        Note over P: RealTime: delay (v testu virtuální)<br/>Unlimited: yield()
         L->>I: next(state)
         I-->>L: Direction?
         L->>G: step(state, dir)
         G-->>L: StepResult
-        L->>S: publish state + events
-        L->>P: awaitNextTick()
-        Note over P: RealTime: delay (v testu virtuální)<br/>Unlimited: yield()
+        L->>S: publish state (+ events od fáze 5)
     end
 ```
 
@@ -289,10 +293,13 @@ procvičuje**. Fáze 1 je záměrně bez coroutines — čisté jádro je zákla
 - **Hotovo když:** jde sestavit hru čistě voláním `step` v cyklu `repeat(1000)` v testu.
 - *Coroutines:* žádné — záměrně. Ujasnit si, proč logika nemá vědět o čase.
 
-### Fáze 2 — První herní smyčka v coroutines
+### Fáze 2 — První herní smyčka v coroutines ✅ hotovo
 - `GameEngine.run()` jako `suspend` funkce, `TickPacer` (`RealTimePacer` s korekcí skluzu přes
   `TimeSource`, `UnlimitedPacer` s `yield()`), `ScriptedInput`.
 - Konzolový `main` (headless) — spuštění smyčky v `runBlocking`, výpis skóre.
+- Implementace: balíček `engine` (`GameEngine`, `TickPacer`, `InputSource` s `ScriptedInput` a `RandomInput`),
+  `Headless.kt` (`playHeadless`, `runHeadless` s `--seed=` a `--ticks=`), 14 nových testů.
+  Bez `SharedFlow` událostí (fáze 5), `GameCommand` a `Speed` (fáze 6).
 - **Testy s `runTest`:**
   - `advanceTimeBy(1.seconds)` + `runCurrent()` ⇒ `tick == 60`;
   - `Unlimited` odehraje 10 000 ticků bez posunu virtuálního času;

@@ -40,16 +40,19 @@ pakman/
 ├── doc/PRD.md              # zadání a plán fází
 └── src/
     ├── main/kotlin/cz/balat/pakman/
-    │   ├── Main.kt         # parseMode(--mode=ui|headless|server) + dispatch
+    │   ├── Main.kt         # parseMode(--mode=ui|headless|server), argValue + dispatch
+    │   ├── Headless.kt     # playHeadless() + runHeadless(--seed=, --ticks=) — běh bez UI přes runBlocking
     │   ├── core/           # čistá logika (fáze 1), BEZ coroutines: Maze, GameState, GameLogic.step(), Rng, GameEvent…
+    │   ├── engine/         # herní smyčka (fáze 2): GameEngine, TickPacer (RealTime/Unlimited), InputSource (Scripted/Random)
     │   └── ui/PakmanApp.kt # runUi() = application { Window(...) }
     ├── main/resources/logback.xml
     └── test/kotlin/cz/balat/pakman/
-        ├── MainTest.kt
-        └── core/           # testy jádra (TestUtil.kt = pomocníci stateOf/play/steps)
+        ├── MainTest.kt, HeadlessTest.kt
+        ├── core/           # testy jádra (TestUtil.kt = pomocníci stateOf/play/steps)
+        └── engine/         # testy smyčky přes runTest + virtuální čas
 ```
 Cílová balíčková struktura (`cz.balat.pakman.core | engine | log | env | server | ui`) viz PRD, sekce 4.1 —
-balíčky `engine`, `log`, `env`, `server` vznikají postupně v příslušných fázích.
+balíčky `log`, `env`, `server` vznikají postupně v příslušných fázích.
 `GameEvent` žije v `core` (jádro ho produkuje), balíček `log` na něm jen závisí.
 
 ## Závislosti — důležité
@@ -65,7 +68,8 @@ balíčky `engine`, `log`, `env`, `server` vznikají postupně v příslušných
 ./gradlew build                     # kompilace + testy
 ./gradlew test                      # jen testy
 ./gradlew run                       # UI režim (otevře okno, --mode=ui)
-./gradlew runHeadless               # headless režim (--mode=headless)
+./gradlew runHeadless               # headless režim (--mode=headless); jiný seed/počet ticků:
+                                    #   ./gradlew runHeadless --args="--mode=headless --seed=7 --ticks=200000"
 ./gradlew runServer                 # HTTP server pro RL (--mode=server)
 ./gradlew packageDistributionForCurrentOS   # nativní balíček (Dmg/Msi/Deb)
 ```
@@ -74,5 +78,5 @@ Na PATH není systémová Java — pokud Gradle nenajde JVM, nastav
 
 ## Konfigurace aplikace
 - `mainClass = "cz.balat.pakman.MainKt"` (proměnná `mainClassName` v `build.gradle.kts`, sdílí ji `run` i `runHeadless`/`runServer`).
-- Režim se volí argumentem `--mode=ui|headless|server` (výchozí `ui`); `headless` a `server` jsou zatím jen stuby (fáze 2 a 7).
+- Režim se volí argumentem `--mode=ui|headless|server` (výchozí `ui`); `headless` je hotový (fáze 2), `server` je zatím jen stub (fáze 7).
 - `nativeDistributions`: `packageName = "pakman"`, `packageVersion = "1.0.0"`.

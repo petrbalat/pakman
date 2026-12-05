@@ -4,6 +4,11 @@
   "mode": "CUSTOM",
   "instruction": "# AI Rules for Commit Messages\n\n- Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`.\n- Write the summary and description strictly in the CZECH language.\n- Format: `<type>(<scope>): <short description in Czech>`\n- Rules for the title line:\n    - Keep it under 72 characters.\n    - Do NOT capitalize the first letter of the description.\n    - Do NOT end the line with a period.\n    - Use imperative or present verb forms (e.g., `feat(auth): přidat podporu pro OAuth2`, not `přidal jsem`).\n- Rules for the body:\n    - Keep it strictly concise, direct, and factual. Focus on *why* the change was made if not obvious.\n    - Do NOT state obvious side effects or fluff (e.g., \"updated dependencies/references across the project\", \"tested functionality\").\n    - Omit the body entirely if the title line is self-explanatory.\n- If there is a breaking change, add `!` after the type/scope or include `BREAKING CHANGE:` in the commit body."
 }]]></component>
+  <component name="GitSharedSettings">
+    <option name="FORCE_PUSH_PROHIBITED_PATTERNS">
+      <list />
+    </option>
+  </component>
   <component name="VcsDirectoryMappings">
     <mapping directory="" vcs="Git" />
   </component>

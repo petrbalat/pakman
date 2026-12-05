@@ -1,0 +1,29 @@
+package cz.balat.pakman
+
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** Testy headless běhu. */
+class HeadlessTest {
+
+    @Test
+    fun `headless odehraje pozadovany pocet ticku bez posunu casu`() = runTest {
+        val state = playHeadless(seed = 3, maxTicks = 5_000)
+
+        assertEquals(5_000, state.tick)
+        assertEquals(0, testScheduler.currentTime)
+    }
+
+    @Test
+    fun `stejny seed da stejny stav`() = runTest {
+        assertEquals(playHeadless(7, 5_000), playHeadless(7, 5_000))
+    }
+
+    @Test
+    fun `argValue cte hodnotu argumentu`() {
+        val args = arrayOf("--mode=headless", "--seed=7")
+        assertEquals("7", argValue(args, "seed"))
+        assertEquals(null, argValue(args, "ticks"))
+    }
+}
