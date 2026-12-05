@@ -25,8 +25,7 @@ Pakman je **zjednodušený klon Pac-Mana** v Kotlinu + Compose Desktop. Projekt 
 | G7 | Čitelný, okomentovaný kód | každá třída a funkce má KDoc |
 
 ### 1.2 Mimo rozsah (non-goals)
-- Pixelově přesná replika originálu (pre-turn/cornering, zpomalení při jedení teček, „Elroy“ režim,
-  přesná logika ghost house, ovoce, intermise, originální bugy).
+- Pixelově přesná replika originálu (pre-turn/cornering, zpomalení při jedení teček, intermise, originální bugy; konkrétní zjednodušení pravidel viz [core.md](core.md)).
 - Zvuk, high-score persistence, menu, nastavení v UI.
 - Samotný trénink v TensorFlow — to bude samostatný dokument (`doc/PRD-rl.md`).
 - Robustní ošetření edge cases (viz principy níže).
@@ -65,29 +64,19 @@ override suspend fun awaitNextTick() {
 }
 ```
 
-## 3. Herní pravidla (zjednodušená)
+## 3. Herní pravidla
 
-| Prvek | Pravidlo |
-|-------|----------|
-| Bludiště | Klasické 28 × 31 dlaždic (vlastní layout ve stylu arkádového), definované textově (`#` zeď, `.` tečka, `o` power pellet, `-` dveře domečku, mezera = prázdno, `P` start Pac-Mana, `G` start ducha). Tunel vlevo/vpravo se teleportuje. |
-| Tick | 60 ticků/s (originál ~60,6 Hz). |
-| Pohyb | Po dlaždicích. Entita se posune o 1 dlaždici každých *N* ticků (viz rychlosti). UI pozici mezi dlaždicemi interpoluje. |
-| Pac-Man | Drží „požadovaný směr“ (buffer) a zatočí, jakmile to jde. Ve zdi stojí. |
-| Rychlosti (ticky/dlaždice) | Pac-Man 8 (7,5 dl/s), duch 9, duch frightened 16, duch v tunelu 16. Každý další level −1 tick (min. 5 pro Pac-Mana a ducha; 16 se s levelem nemění). Rychlost se mění jen na středu dlaždice. |
-| Body | tečka 10, power pellet 50, duchové za jeden power pellet 200/400/800/1600. |
-| Životy | 3. Po smrti reset pozic a časovačů (bez pauzy), tečky zůstávají; po posledním životě game over. |
-| Level | Po snědení všech teček nový level (reset teček, pozic a časovačů, vyšší rychlost, kratší frightened). |
-| Režimy duchů | Střídání Scatter/Chase podle tabulky v ticích (7 s / 20 s / 7 s / 20 s / 5 s / 20 s / 5 s / ∞); během Frightened tabulka stojí. Power pellet ⇒ Frightened 6 s (každý level o 1 s méně, minimum 1 s). Při změně režimu i po power pelletu aktivní duchové otočí směr. |
-| AI duchů | Klasické cílové dlaždice: Blinky (Pac-Man), Pinky (4 před), Inky (vektor od Blinkyho), Clyde (Pac-Man / roh, pokud blíž než 8). Na křižovatce volí směr s nejmenší vzdáleností k cíli, nesmí se otočit. Frightened = náhodný směr ze seedovaného RNG. |
-| Domeček | Duchové vycházejí podle časovače v ticích (0 / 2 / 4 / 6 s), dveřmi na dlaždici nad nimi; zpět do domečku už aktivní duch nevstoupí. Snědený duch se teleportuje do domečku a po 3 s vyjde (zjednodušení „očí“). |
-| Kolize | Stejná dlaždice **nebo** prohození dlaždic během ticku (aby se neprošli skrz sebe); dlaždice entity = výchozí do poloviny přechodu, pak cílová. Vyčištění bludiště má ve stejném ticku přednost před kolizí. |
+Kompletní specifikace herních pravidel a čistého jádra (`cz.balat.pakman.core`) — bludiště,
+pohyb po mřížce, rychlosti, bodování, životy, levely, AI a režimy duchů, domeček, kolize,
+stavové automaty, deterministické `Rng` i zjednodušení oproti originálu — je popsaná
+v samostatném dokumentu **[core.md](core.md)**.
 
 ## 4. Architektura
 
 ### 4.1 Balíčky (jeden Gradle modul)
 ```
 src/main/kotlin/cz/balat/pakman/
-├── core/      # čistá logika: Maze, GameState, Direction, GameEvent, GameLogic.step(), ghost AI — BEZ coroutines
+├── core/      # čisté herní jádro (BEZ coroutines) — viz doc/core.md
 ├── engine/    # GameEngine (herní smyčka), TickPacer, InputSource, GameCommand
 ├── log/       # EpisodeRecorder (JSONL), Replay (závisí na core.GameEvent)
 ├── env/       # PacmanEnv (reset/step), Observation, Reward, VectorEnv
@@ -121,16 +110,10 @@ flowchart LR
 
 ### 4.2 Klíčová rozhraní (náčrt)
 
+Rozhraní čistého jádra (`GameLogic`, `StepResult`, `GameState`, `GameEvent`…) viz [core.md](core.md).
+Níže je náčrt rozhraní pro vrstvu `engine`:
+
 ```kotlin
-/** Čistá herní logika: z jednoho stavu a vstupu spočítá další stav a události. */
-object GameLogic {
-    fun initial(seed: Long, maze: Maze = Maze.classic()): GameState
-    fun step(state: GameState, input: Direction?): StepResult
-}
-
-/** Výsledek jednoho ticku – nový stav a co se během něj stalo (pro log a reward). */
-data class StepResult(val state: GameState, val events: List<GameEvent>)
-
 /** Určuje tempo smyčky. Jediné místo, kde se pracuje s (virtuálním) časem. */
 fun interface TickPacer { suspend fun awaitNextTick() }
 
@@ -282,14 +265,10 @@ procvičuje**. Fáze 1 je záměrně bez coroutines — čisté jádro je zákla
   virtuální čas v `runTest`).
 
 ### Fáze 1 — Čisté herní jádro (bez coroutines) ✅ hotovo
-- `Maze` z textové definice, `Pos`, `Direction`, `GameState`, `GameLogic.step()`.
-- Pohyb Pac-Mana po dlaždicích s rychlostí v ticích, buffer směru, tunel, jedení teček, skóre.
-- Duchové dělají **náhodnou procházku** ze seedovaného RNG (SplitMix64 ve stavu, bez otočky o 180°
-  kromě slepé uličky); kolize s Pac-Manem až ve fázi 4.
-- Po snědení poslední tečky hra končí (`LevelCleared`, `GameStatus.CLEARED`); další level a životy přijdou ve fázi 4.
-- Implementace: balíček `core` (`Maze`, `ClassicMaze`, `Actors`, `GameState`, `GameLogic`, `GameEvent`, `Rng`, `Rules`),
-  37 testů v `src/test/.../core`.
-- **Testy:** parsování bludiště, pohyb a zeď, tunel, sběr teček, „po 8 ticích se posune o dlaždici“.
+- Základ balíčku `core`: bludiště, pohyb Pac-Mana, sběr teček, deterministické `Rng` a základní
+  pohyb duchů (AI, kolize, životy a levely až ve fázi 4) — výsledná podoba jádra viz [core.md](core.md).
+- **Testy:** 37 testů v `src/test/.../core` (parsování bludiště, pohyb a zeď, tunel, sběr teček,
+  rychlost v ticích).
 - **Hotovo když:** jde sestavit hru čistě voláním `step` v cyklu `repeat(1000)` v testu.
 - *Coroutines:* žádné — záměrně. Ujasnit si, proč logika nemá vědět o čase.
 
@@ -326,25 +305,19 @@ procvičuje**. Fáze 1 je záměrně bez coroutines — čisté jádro je zákla
   proč do `StateFlow` nikdy nepublikovat mutable objekt.
 
 ### Fáze 4 — Duchové, režimy a kompletní pravidla ✅ hotovo
-- Ghost AI (cílové dlaždice), Scatter/Chase tabulka, Frightened, domeček, kolize, životy, levely,
-  game over — vše v ticích uvnitř `GameState`.
-- **Výukový experiment (v samostatné větvi/testu, ne v produkčním kódu):** naprogramovat každého
-  ducha jako vlastní coroutine s `delay` a ukázat, že výsledek **není deterministický** a nejde
-  zrychlit. Závěr zdokumentovat v komentáři u `GameLogic`.
-- Implementace: balíček `core` (nové `Ghost`, `GhostAi`; upravené `Actors`, `GameLogic`, `GameState`, `GameEvent`,
-  `Maze`, `Rules`), rychlost entity nese `Mover.ticksPerTile`, `GameStatus.CLEARED` zrušen (po vyčištění
-  bludiště následuje další level). Experiment je ve větvi `experiment/coroutine-per-ghost`
-  (`CoroutinePerGhostTest`), závěr je v KDoc `GameLogic`. Po smrti a po levelu **není** pauza „READY“.
-  Pravidla a zjednodušení detailně v [core.md](core.md). 108 testů celkem (nově `GhostAiTest`,
-  `GhostModeTest`, `GhostHouseTest`, `CollisionTest`, `LevelTest`).
-- **Testy:** cílové dlaždice každého ducha, přepnutí režimu v přesném ticku, power pellet ⇒
-  frightened ⇒ návrat, kolize při prohození dlaždic, determinismus (2 běhy se stejným seedem = stejný stav).
+- Dokončení balíčku `core` (AI duchů, režimy Scatter/Chase/Frightened, domeček, kolize, životy,
+  levely, game over) — kompletní popis viz [core.md](core.md).
+- **Výukový experiment (větev `experiment/coroutine-per-ghost`, `CoroutinePerGhostTest`):**
+  každý duch jako vlastní coroutine s `delay` — ukázka nedeterminismu a nemožnosti zrychlení;
+  závěr je v KDoc `GameLogic` a v [core.md](core.md).
+- **Testy:** 108 testů celkem (nově `GhostAiTest`, `GhostModeTest`, `GhostHouseTest`,
+  `CollisionTest`, `LevelTest`) — cílové dlaždice, přepnutí režimů, frightened, kolize včetně
+  prohození dlaždic, determinismus.
 - *Coroutines:* proč „coroutine per entita“ není dobrý model pro simulaci; rozdíl mezi
   *concurrency* a *determinismem*; `Dispatchers.Default` a souběh v testu.
 
 ### Fáze 5 — Události a logování
-- `GameEvent` (sealed: `PelletEaten`, `PowerPelletEaten`, `GhostEaten`, `PacmanDied`,
-  `LevelCleared`, `GameOver`), publikace přes `MutableSharedFlow`.
+- Publikace událostí `GameEvent` (viz [core.md](core.md)) přes `MutableSharedFlow`.
 - `EpisodeRecorder` (JSONL na `Dispatchers.IO`), diagnostický log, `Replay`.
 - Více odběratelů najednou (UI efekty, recorder, statistiky).
 - **Testy:** recorder zachytí všechny události i v režimu `Unlimited`; replay JSONL = stejné
