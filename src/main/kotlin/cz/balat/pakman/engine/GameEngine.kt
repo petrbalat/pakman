@@ -2,6 +2,7 @@ package cz.balat.pakman.engine
 
 import cz.balat.pakman.core.GameLogic
 import cz.balat.pakman.core.GameState
+import cz.balat.pakman.core.StepResult
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,7 +34,7 @@ class GameEngine(
             // i tady. Krok, který už běží, se dokončí; zastavíme se až před dalším.
             currentCoroutineContext().ensureActive()
             pacer.awaitNextTick() // suspend point: tady smyčka čeká a tady se i zruší
-            val result = GameLogic.step(state.value, input.next(state.value))
+            val result: StepResult = GameLogic.step(state.value, input.next(state.value))
             state.value = result.state
         }
         return state.value

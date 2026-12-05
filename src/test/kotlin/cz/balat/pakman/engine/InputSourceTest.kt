@@ -3,6 +3,7 @@ package cz.balat.pakman.engine
 import cz.balat.pakman.core.Direction
 import cz.balat.pakman.core.GameLogic
 import cz.balat.pakman.core.GameState
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -22,6 +23,21 @@ class InputSourceTest {
         assertEquals(null, input.next(state.atTick(1)))
         assertEquals(Direction.UP, input.next(state.atTick(2)))
         assertEquals(null, input.next(state.atTick(3)))
+    }
+
+    @Test
+    fun `keyboard input vraci aktualni hodnotu flow`() = runTest {
+        val keys = MutableStateFlow<Direction?>(null)
+        val input = KeyboardInput(keys)
+        val state = GameLogic.initial(seed = 1)
+
+        assertEquals(null, input.next(state))
+        keys.value = Direction.UP
+        assertEquals(Direction.UP, input.next(state))
+        // Bez další změny platí poslední směr dál (buffer řeší Pacman.desiredDir).
+        assertEquals(Direction.UP, input.next(state.atTick(1)))
+        keys.value = Direction.LEFT
+        assertEquals(Direction.LEFT, input.next(state.atTick(2)))
     }
 
     @Test

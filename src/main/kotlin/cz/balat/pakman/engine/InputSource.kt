@@ -3,6 +3,7 @@ package cz.balat.pakman.engine
 import cz.balat.pakman.core.Direction
 import cz.balat.pakman.core.GameState
 import cz.balat.pakman.core.Rng
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Odkud engine bere směr pro Pac-Mana. Je `suspend`, aby šlo čekat i na externího agenta
@@ -19,6 +20,17 @@ fun interface InputSource {
  */
 class ScriptedInput(private val actions: List<Direction?>) : InputSource {
     override suspend fun next(state: GameState): Direction? = actions.getOrNull(state.tick.toInt())
+}
+
+/**
+ * Vstup z klávesnice: v každém ticku vrátí poslední směr, který UI zapsalo do [keys].
+ * `null` = zatím nic nestisknuto.
+ */
+class KeyboardInput(private val keys: StateFlow<Direction?>) : InputSource {
+    // Jen čteme `.value` (vzorkování v ticku), nesbíráme `collect`: klávesa stisknutá mezi ticky
+    // se projeví v dalším. StateFlow je thread-safe, takže zápis z EDT a čtení z Default stačí.
+    // Opakované vracení stejného směru nevadí, Pacman.desiredDir je buffer.
+    override suspend fun next(state: GameState): Direction? = keys.value
 }
 
 /**

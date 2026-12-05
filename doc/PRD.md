@@ -168,15 +168,15 @@ class GameEngine(
 ```kotlin
 /** Hlavní smyčka: čekání na tick → vstup → čistý krok → publikace. */
 suspend fun run(maxTicks: Long = Long.MAX_VALUE): GameState {
-    while (!_state.value.isGameOver && _state.value.tick < maxTicks) {
+    while (!state.value.isGameOver && state.value.tick < maxTicks) {
         currentCoroutineContext().ensureActive()    // rušení i když pacer nesuspenduje (skluz)
         pacer.awaitNextTick()                        // suspend point = místo pro zrušení
-        val dir = input.next(_state.value)
-        val result = GameLogic.step(_state.value, dir)
-        _state.value = result.state                 // UI si vezme nejnovější (conflated)
-        // fáze 5: result.events.forEach { _events.emit(it) } — log nesmí nic ztratit
+        val dir = input.next(state.value)
+        val result = GameLogic.step(state.value, dir)
+        state.value = result.state                 // UI si vezme nejnovější (conflated)
+        // fáze 5: result.events.forEach { events.emit(it) } — log nesmí nic ztratit
     }
-    return _state.value
+    return state.value
 }
 ```
 > Čekání je **před** krokem (tick *k* padne na konec svého 1/60 s intervalu), takže po
@@ -204,7 +204,7 @@ sequenceDiagram
 
 | Režim | Pacer | Vstup | Výstup | Použití |
 |-------|-------|-------|--------|---------|
-| **UI** (`--mode=ui`) | `RealTimePacer(1.0)` | klávesnice → `MutableStateFlow<Direction>` | Compose | hraní |
+| **UI** (`--mode=ui`) | `RealTimePacer(1.0)` | klávesnice → `MutableStateFlow<Direction?>` → `KeyboardInput` | Compose | hraní |
 | **UI zrychleně** | `RealTimePacer(4.0)` | skript / agent | Compose (`sample`) | sledování agenta |
 | **Test** | `RealTimePacer` + `testScheduler.timeSource` | `ScriptedInput` | asserty | jednotkové testy, virtuální čas |
 | **Headless** (`--mode=headless`) | `UnlimitedPacer` (`yield()`) | agent / náhodný | JSONL log | benchmark, sběr dat |
@@ -309,13 +309,17 @@ procvičuje**. Fáze 1 je záměrně bez coroutines — čisté jádro je zákla
   (suspend pointy, `isActive`, `ensureActive`), `delay` vs `yield`, virtuální čas,
   `StandardTestDispatcher`, `advanceTimeBy`, `runCurrent`, `testScheduler.timeSource`.
 
-### Fáze 3 — Compose UI a vstup
+### Fáze 3 — Compose UI a vstup ✅ hotovo
 - `GameScreen` vykresluje `StateFlow<GameState>` přes `collectAsState()` na `Canvas`
   (interpolace pozic mezi dlaždicemi), HUD (skóre, životy, level).
 - Klávesnice (`onKeyEvent`) zapisuje do `MutableStateFlow<Direction>` → `KeyboardInput`.
 - Engine spouštěný v `LaunchedEffect` / `rememberCoroutineScope` na `Dispatchers.Default`;
   zavření okna zruší scope ⇒ smyčka skončí.
 - Velikost okna podle bludiště (např. 20 px/dlaždice ⇒ 560 × 620 + HUD).
+- Klávesa `R` spustí novou hru: změna `gameId` je klíč `LaunchedEffect`, takže se stará smyčka zruší a spustí nová.
+- Implementace: balíček `ui` (`PakmanApp` s `runUi(args)`, `GameScreen`, `MazeCanvas`, `Keys`, `Render`)
+  a `KeyboardInput` v `engine`; ovládání šipkami/WASD, `--seed=` jako v headless režimu. 13 nových testů,
+  včetně Compose UI testů (`ui-test`, `runComposeUiTest` v2) s `StepPacer` řízeným testem.
 - **Hotovo když:** hra je hratelná v reálném tempu, zavření okna nezanechá běžící coroutine.
 - *Coroutines:* `StateFlow` a conflation (UI nevadí přeskočený stav), `Dispatchers.Main`
   vs `Default`, `withContext`, vazba scope na životní cyklus UI (`LaunchedEffect` klíče),
