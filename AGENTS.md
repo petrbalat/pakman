@@ -1,10 +1,23 @@
 # Pakman
 
 ## Project Overview
-Minimální desktopová aplikace v Kotlinu s Jetpack Compose (Compose Multiplatform, desktop/JVM target). Jeden Gradle modul (root), vstupní bod `main()` otevírá jedno okno.
+Zjednodušený klon Pac-Mana v Kotlinu + Compose Desktop (Compose Multiplatform, desktop/JVM target). Jeden Gradle modul (root).
+Účel: (1) výuka **Kotlin coroutines**, (2) prostředí pro **reinforcement learning** (Python/TensorFlow) — hra musí jít ovládat externě, běžet headless, zrychleně a deterministicky a logovat epizody.
+
+**Zadání, architektura a fáze vývoje: [`doc/PRD.md`](doc/PRD.md)** — před prací na hře si ho přečti a drž se ho.
+
+## Klíčové principy (detail v PRD, sekce 2)
+- **Jednoduchost před robustností** — čitelný kód, neošetřovat všechny edge cases.
+- **Čisté jádro** — herní logika `GameLogic.step(state, input)` je čistá funkce bez coroutines, času a UI. Coroutines řídí jen *kdy* se volá.
+- **Čas = ticky** (60/s) uvnitř `GameState`; `delay` jen v `TickPacer` (real-time / zrychleně / virtuální čas v `runTest`).
+- **Immutable `GameState`**, sdílený přes `StateFlow`; události přes `SharedFlow`.
+- **Determinismus** — jediný zdroj náhody je seedovaný RNG ve stavu; žádný `Random.Default` ani systémový čas v logice.
+- **Testy smyčky** přes `runTest` + virtuální čas, nikdy `Thread.sleep`.
 
 ## Konvence pro komentáře
-Komentáře v kódu piš stručně — typicky ~3 řádky (proč, ne co). Žádné dlouhé rozbory.
+- Každá veřejná třída/funkce má **KDoc** (1–3 věty).
+- Inline komentáře stručně — typicky ~3 řádky (proč, ne co). Žádné dlouhé rozbory.
+- U coroutine-specifických míst (dispatcher, `yield`, rušení, buffer, conflation) krátký výukový komentář s důvodem — kód slouží i jako studijní materiál.
 
 ## Tech Stack
 - **Kotlin** 2.5.0 (plugin `kotlin("jvm")` + `kotlin("plugin.compose")` — Compose compiler je součástí Kotlinu, verze se drží shodná s Kotlinem)
@@ -18,9 +31,11 @@ pakman/
 ├── settings.gradle.kts     # repozitáře, rootProject.name
 ├── build.gradle.kts        # pluginy, závislosti, compose.desktop.application
 ├── gradle.properties       # configuration cache, build cache
+├── doc/PRD.md              # zadání a plán fází
 └── src/main/kotlin/
     └── Main.kt             # fun main() = application { Window(...) }
 ```
+Cílová balíčková struktura (`cz.balat.pakman.core | engine | log | env | server | ui`) viz PRD, sekce 4.1.
 
 ## Závislosti — důležité
 - **Nepoužívat** `compose.desktop.currentOs` ani další `compose.*` aliasy — od CMP 1.13 jsou deprecated.
