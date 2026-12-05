@@ -73,14 +73,14 @@ override suspend fun awaitNextTick() {
 | Tick | 60 ticků/s (originál ~60,6 Hz). |
 | Pohyb | Po dlaždicích. Entita se posune o 1 dlaždici každých *N* ticků (viz rychlosti). UI pozici mezi dlaždicemi interpoluje. |
 | Pac-Man | Drží „požadovaný směr“ (buffer) a zatočí, jakmile to jde. Ve zdi stojí. |
-| Rychlosti (ticky/dlaždice) | Pac-Man 8 (7,5 dl/s), duch 9, duch frightened 16, duch v tunelu 16. Každý další level −1 tick (min. 5). |
+| Rychlosti (ticky/dlaždice) | Pac-Man 8 (7,5 dl/s), duch 9, duch frightened 16, duch v tunelu 16. Každý další level −1 tick (min. 5 pro Pac-Mana a ducha; 16 se s levelem nemění). Rychlost se mění jen na středu dlaždice. |
 | Body | tečka 10, power pellet 50, duchové za jeden power pellet 200/400/800/1600. |
-| Životy | 3. Po smrti reset pozic, tečky zůstávají. |
-| Level | Po snědení všech teček nový level (reset teček, vyšší rychlost). |
-| Režimy duchů | Střídání Scatter/Chase podle tabulky v ticích (7 s / 20 s / 7 s / 20 s / 5 s / 20 s / 5 s / ∞). Power pellet ⇒ Frightened 6 s (zkracuje se s levelem). Při změně režimu duchové otočí směr. |
+| Životy | 3. Po smrti reset pozic a časovačů (bez pauzy), tečky zůstávají; po posledním životě game over. |
+| Level | Po snědení všech teček nový level (reset teček, pozic a časovačů, vyšší rychlost, kratší frightened). |
+| Režimy duchů | Střídání Scatter/Chase podle tabulky v ticích (7 s / 20 s / 7 s / 20 s / 5 s / 20 s / 5 s / ∞); během Frightened tabulka stojí. Power pellet ⇒ Frightened 6 s (každý level o 1 s méně, minimum 1 s). Při změně režimu i po power pelletu aktivní duchové otočí směr. |
 | AI duchů | Klasické cílové dlaždice: Blinky (Pac-Man), Pinky (4 před), Inky (vektor od Blinkyho), Clyde (Pac-Man / roh, pokud blíž než 8). Na křižovatce volí směr s nejmenší vzdáleností k cíli, nesmí se otočit. Frightened = náhodný směr ze seedovaného RNG. |
-| Domeček | Duchové vycházejí podle časovače v ticích (0 / 2 / 4 / 6 s). Snědený duch se teleportuje do domečku a po 3 s vyjde (zjednodušení „očí“). |
-| Kolize | Stejná dlaždice **nebo** prohození dlaždic během ticku (aby se neprošli skrz sebe). |
+| Domeček | Duchové vycházejí podle časovače v ticích (0 / 2 / 4 / 6 s), dveřmi na dlaždici nad nimi; zpět do domečku už aktivní duch nevstoupí. Snědený duch se teleportuje do domečku a po 3 s vyjde (zjednodušení „očí“). |
+| Kolize | Stejná dlaždice **nebo** prohození dlaždic během ticku (aby se neprošli skrz sebe); dlaždice entity = výchozí do poloviny přechodu, pak cílová. Vyčištění bludiště má ve stejném ticku přednost před kolizí. |
 
 ## 4. Architektura
 
@@ -325,12 +325,18 @@ procvičuje**. Fáze 1 je záměrně bez coroutines — čisté jádro je zákla
   vs `Default`, `withContext`, vazba scope na životní cyklus UI (`LaunchedEffect` klíče),
   proč do `StateFlow` nikdy nepublikovat mutable objekt.
 
-### Fáze 4 — Duchové, režimy a kompletní pravidla
+### Fáze 4 — Duchové, režimy a kompletní pravidla ✅ hotovo
 - Ghost AI (cílové dlaždice), Scatter/Chase tabulka, Frightened, domeček, kolize, životy, levely,
   game over — vše v ticích uvnitř `GameState`.
 - **Výukový experiment (v samostatné větvi/testu, ne v produkčním kódu):** naprogramovat každého
   ducha jako vlastní coroutine s `delay` a ukázat, že výsledek **není deterministický** a nejde
   zrychlit. Závěr zdokumentovat v komentáři u `GameLogic`.
+- Implementace: balíček `core` (nové `Ghost`, `GhostAi`; upravené `Actors`, `GameLogic`, `GameState`, `GameEvent`,
+  `Maze`, `Rules`), rychlost entity nese `Mover.ticksPerTile`, `GameStatus.CLEARED` zrušen (po vyčištění
+  bludiště následuje další level). Experiment je ve větvi `experiment/coroutine-per-ghost`
+  (`CoroutinePerGhostTest`), závěr je v KDoc `GameLogic`. Po smrti a po levelu **není** pauza „READY“.
+  Pravidla a zjednodušení detailně v [core.md](core.md). 108 testů celkem (nově `GhostAiTest`,
+  `GhostModeTest`, `GhostHouseTest`, `CollisionTest`, `LevelTest`).
 - **Testy:** cílové dlaždice každého ducha, přepnutí režimu v přesném ticku, power pellet ⇒
   frightened ⇒ návrat, kolize při prohození dlaždic, determinismus (2 běhy se stejným seedem = stejný stav).
 - *Coroutines:* proč „coroutine per entita“ není dobrý model pro simulaci; rozdíl mezi
