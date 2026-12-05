@@ -31,6 +31,7 @@ object GameLogic {
     /**
      * Jeden tick hry: pohyb Pac-Mana, jedení teček, pohyb duchů, kontrola konce levelu.
      * [input] je požadovaný směr, `null` = nic nestisknuto. Po konci hry vrací stav beze změny.
+     * Detailní popis pravidel je v [doc/core.md](doc/core.md), sekce 4 „Průběh jednoho ticku“.
      */
     fun step(state: GameState, input: Direction?): StepResult {
         if (state.isGameOver) return StepResult(state, emptyList())
